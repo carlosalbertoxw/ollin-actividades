@@ -156,7 +156,7 @@ class ActualizacionesTest {
         )!!
 
         assertEquals(ComprobadorActualizaciones.TOPE_NOTAS, publicada.notas!!.length)
-        assertTrue(publicada.notas!!.endsWith("…"))
+        assertTrue(publicada.notas.endsWith("…"))
     }
 
     // ------------------------------------------------------- redirecciones

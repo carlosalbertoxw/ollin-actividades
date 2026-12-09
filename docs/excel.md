@@ -51,8 +51,16 @@ El libro incluye además anchos de columna, panel congelado en el encabezado, au
 | [`Ooxml.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/Ooxml.kt) | Seriales de fecha, letras de columna, escape de XML, criterios literales de `SUMIFS`, saneo de nombres de hoja |
 | [`XlsxEscritor.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/XlsxEscritor.kt) | Serializa el paquete OOXML completo dentro de un ZIP |
 | [`XlsxLector.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/XlsxLector.kt) | Lee un `.xlsx` con el SAX del JDK |
-| [`ExportadorExcel.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/ExportadorExcel.kt) | Arma las hojas a partir de `DatosExportacion` |
+| [`CatalogoHojas.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/CatalogoHojas.kt) | Las hojas que se pueden exportar (`HojaExportable`) y el ancho de Registros (`EsquemaExportacion`) |
+| [`DatosExportacion.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/DatosExportacion.kt) | Fotografía de los datos en el momento de exportar |
+| [`ExportadorExcel.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/ExportadorExcel.kt) | Arma el libro a partir de `DatosExportacion`: la hoja Registros con sus validaciones, y las sumas que comparten las demás |
+| [`HojaPorDia.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/HojaPorDia.kt) | La hoja Por día |
+| [`HojaPorCategoria.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/HojaPorCategoria.kt) | La hoja Por categoría |
+| [`HojasDeCatalogos.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/HojasDeCatalogos.kt) | Habitos, Categorias, Ambitos, Unidades, Configuracion y Diccionarios |
 | [`ImportadorExcel.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/ImportadorExcel.kt) | Vuelca un libro en la bitácora |
+| [`LecturaTabular.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/LecturaTabular.kt) | Reconoce los encabezados de cualquier hoja que se importa, aunque la tabla no empiece en la fila 1 |
+| [`ImportadorCatalogos.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/ImportadorCatalogos.kt) | Las pestañas de catálogo: Ambitos, Unidades, Categorias, Habitos y Diccionarios |
+| [`AmbitosYUnidades.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/excel/AmbitosYUnidades.kt) | Traduce los ámbitos y las unidades que nombra el libro a los de la base, incluidos los nombres de antes |
 
 Los índices de estilo de `Estilo` deben coincidir en orden exacto con `cellXfs` en `XlsxEscritor.estilosXml()`.
 

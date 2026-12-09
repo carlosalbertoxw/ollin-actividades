@@ -397,9 +397,6 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
     /** Sus categorias no se borran: quedan sin ambito, por la llave foranea. */
     suspend fun eliminaAmbito(ambito: Ambito) = ambitos.elimina(ambito)
 
-    suspend fun cuantasCategoriasDelAmbito(ambitoId: Long): Int =
-        categorias.cuantasDelAmbito(ambitoId)
-
     /** Igual que [guardaAmbito]: devuelve la unidad que ya usa ese nombre. */
     suspend fun guardaUnidad(unidad: Unidad): Unidad? {
         val clave = unidad.nombre.normalizaClave()

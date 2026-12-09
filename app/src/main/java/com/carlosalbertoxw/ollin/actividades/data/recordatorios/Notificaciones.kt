@@ -27,7 +27,6 @@ object Notificaciones {
     const val CANAL = "recordatorios"
 
     fun creaCanal(contexto: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val canal = NotificationChannel(
             CANAL,
             "Recordatorios",

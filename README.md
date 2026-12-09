@@ -132,6 +132,8 @@ Y fuera de la app:
 ```
 .github/workflows/   Pruebas, release firmado y publicación del sitio
 web/                 El sitio de descarga (Vite), publicado en GitHub Pages
+docs/                La documentación; en docs/decisiones/, el porqué de cada decisión
+scripts/             actualiza-huellas.sh, para las huellas de las dependencias
 CHANGELOG.md         La versión y las notas, en un solo lugar
 ```
 
@@ -175,6 +177,7 @@ Decisiones que no son las de default, y por qué:
 - [Desarrollo](docs/desarrollo.md) — entorno, comandos, pruebas, integración continua y convenciones del código.
 - [Publicación](docs/publicacion.md) — versionado, firma, release automatizado y cómo se entera la app de una versión nueva.
 - [El sitio](docs/sitio.md) — la página de descarga con Vite, GitHub Pages y de dónde salen sus datos.
+- [Decisiones](docs/decisiones/README.md) — por qué la app es como es, una decisión por página.
 - [Registro de cambios](CHANGELOG.md) — qué trae cada versión. De aquí salen la versión del APK y las notas de cada lanzamiento.
 
 ---
@@ -235,7 +238,7 @@ El sitio es un proyecto aparte y no pasa por Gradle:
 cd web && npm install && npm run dev
 ```
 
-- `minSdk` 26 · `targetSdk` 36 · `compileSdk` 37.2 · Kotlin 2.4.21 · AGP 9.4.1 · Gradle 9.8.2
+- `minSdk` 26 · `targetSdk` 36 · `compileSdk` 37.2 · Kotlin 2.4.21 · AGP 9.5.3 · Gradle 9.8.2
 
 Entorno, comandos y convenciones con más detalle en [Desarrollo](docs/desarrollo.md).
 
