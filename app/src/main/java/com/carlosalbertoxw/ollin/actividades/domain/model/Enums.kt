@@ -1,17 +1,41 @@
 package com.carlosalbertoxw.ollin.actividades.domain.model
 
-import java.util.Locale
-
 /**
- * El ambito es el lente con el que se mira un registro. Es lo que permite que
- * una sola tabla de actividades sirva de bitacora de trabajo, de monitor de
- * ejercicio y de tracker de habitos sin tres modelos paralelos.
+ * Los iconos que puede llevar un ambito. Es una lista cerrada por la misma
+ * razon que la paleta de colores: un ambito se reconoce de un vistazo en los
+ * filtros y en la analitica, y eso pide pocos simbolos y bien distintos.
+ *
+ * Se guarda por nombre en la base, asi que **un nombre no se cambia nunca**;
+ * reordenar o agregar es libre. El dibujo de cada uno vive en la interfaz
+ * (`iconoDe`), que es la unica que sabe de Compose.
  */
-enum class Ambito(val etiqueta: String) {
-    TRABAJO("Trabajo"),
-    FISICO("Actividad física"),
-    HABITO("Hábito"),
-    PERSONAL("Personal")
+enum class IconoAmbito(val etiqueta: String) {
+    MALETIN("Trabajo"),
+    CORRER("Correr"),
+    PESAS("Ejercicio"),
+    REPETIR("Hábito"),
+    MEDITAR("Bienestar"),
+    LIBRO("Lectura"),
+    ESCUELA("Estudio"),
+    CODIGO("Código"),
+    PINCEL("Arte"),
+    MUSICA("Música"),
+    CASA("Hogar"),
+    FAMILIA("Familia"),
+    GRUPO("Amigos"),
+    CORAZON("Pareja"),
+    MASCOTA("Mascotas"),
+    COMIDA("Comida"),
+    SALUD("Salud"),
+    DINERO("Dinero"),
+    VIAJE("Viajes"),
+    ESTRELLA("Otro");
+
+    companion object {
+        /** Un nombre que ya no existe cae en [ESTRELLA] en vez de tumbar la lectura. */
+        fun desdeNombre(nombre: String?): IconoAmbito =
+            entries.firstOrNull { it.name == nombre } ?: ESTRELLA
+    }
 }
 
 /** Las tres situaciones en las que puede estar un registro. */
@@ -19,37 +43,6 @@ enum class EstadoActividad(val etiqueta: String) {
     PENDIENTE("Pendiente"),
     EN_CURSO("En curso"),
     COMPLETADO("Completado")
-}
-
-/**
- * Unidad de la medida opcional que acompana a una actividad. El tiempo ya lo
- * cubren las marcas de inicio y fin; esto es para el esfuerzo que el reloj no
- * ve: los 5 km de una carrera o las 30 repeticiones de una serie.
- */
-enum class Unidad(val etiqueta: String, val abreviatura: String, val decimales: Int) {
-    NINGUNA("Sin medida", "", 0),
-    KILOMETROS("Kilómetros", "km", 2),
-    METROS("Metros", "m", 0),
-    PASOS("Pasos", "pasos", 0),
-    REPETICIONES("Repeticiones", "reps", 0),
-    SERIES("Series", "series", 0),
-    CALORIAS("Calorías", "kcal", 0),
-    PAGINAS("Páginas", "págs", 0),
-    VASOS("Vasos", "vasos", 0),
-    TAREAS("Tareas", "tareas", 0);
-
-    fun formatea(cantidad: Double): String {
-        // Locale explicito: con el del sistema, "5.25 km" se volveria "5,25 km"
-        // en un telefono en aleman y las pruebas dependerian de donde corren.
-        val texto = if (decimales == 0) {
-            cantidad.toLong().toString()
-        } else {
-            String.format(Locale.forLanguageTag("es-MX"), "%.${decimales}f", cantidad)
-                .trimEnd('0')
-                .trimEnd('.', ',')
-        }
-        return if (abreviatura.isEmpty()) texto else "$texto $abreviatura"
-    }
 }
 
 /**

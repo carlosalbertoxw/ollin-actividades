@@ -1,15 +1,15 @@
 package com.carlosalbertoxw.ollin.actividades.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
+import com.carlosalbertoxw.ollin.actividades.data.db.Ambito
 
 /**
  * Paleta de Ollin.
  *
- * Los pigmentos vienen de la tradicion mexicana y aqui cada uno carga un
- * ambito: anil para el trabajo, jade para el cuerpo, cempasuchil para los
- * habitos, grana para lo personal. El fondo es obsidiana, que deja respirar a
- * los cuatro.
+ * Los pigmentos vienen de la tradicion mexicana y cada uno carga uno de los
+ * ambitos de fabrica: anil para el trabajo, jade para el cuerpo, cempasuchil
+ * para los habitos, grana para lo personal. El fondo es obsidiana, que deja
+ * respirar a los cuatro.
  */
 object Pigmento {
     val Obsidiana = Color(0xFF12181B)
@@ -49,12 +49,28 @@ data class ColoresOllin(
     val textoTenue: Color,
     val trazoSuave: Color
 ) {
-    fun de(ambito: Ambito?): Color = when (ambito) {
-        Ambito.TRABAJO -> trabajo
-        Ambito.FISICO -> fisico
-        Ambito.HABITO -> habito
-        Ambito.PERSONAL -> personal
-        null -> textoTenue
+    /**
+     * El color de un ambito. Los cuatro pigmentos de la paleta se traducen al
+     * tono que les toca en este tema —en el oscuro van mas claros para que se
+     * lean sobre obsidiana—; cualquier otro color de la paleta va tal cual.
+     * Sin ambito, el tenue: nada que destacar.
+     */
+    fun de(ambito: Ambito?): Color {
+        val hex = ambito?.colorHex ?: return textoTenue
+        return when (hex.uppercase()) {
+            HEX_ANIL -> trabajo
+            HEX_JADE -> fisico
+            HEX_CEMPASUCHIL -> habito
+            HEX_GRANA -> personal
+            else -> colorDeCategoria(hex, textoTenue)
+        }
+    }
+
+    private companion object {
+        const val HEX_ANIL = "#3D6DB5"
+        const val HEX_JADE = "#2F9E6E"
+        const val HEX_CEMPASUCHIL = "#E9A13B"
+        const val HEX_GRANA = "#C4453F"
     }
 }
 

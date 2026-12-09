@@ -9,7 +9,7 @@ import com.carlosalbertoxw.ollin.actividades.data.seguridad.LlaveBase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /**
- * La base. Tres tablas, cifrada, y una sola instancia por proceso.
+ * La base. Cinco tablas, cifrada, y una sola instancia por proceso.
  *
  * La version y el camino para llegar a ella viven en [Migraciones], no aqui:
  * asi no se puede subir un numero en un archivo y olvidar el paso que lo
@@ -19,7 +19,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [
         Categoria::class,
         Habito::class,
-        Actividad::class
+        Actividad::class,
+        Ambito::class,
+        Unidad::class
     ],
     version = Migraciones.VERSION,
     exportSchema = true
@@ -30,6 +32,8 @@ abstract class OllinDatabase : RoomDatabase() {
     abstract fun categoriaDao(): CategoriaDao
     abstract fun habitoDao(): HabitoDao
     abstract fun actividadDao(): ActividadDao
+    abstract fun ambitoDao(): AmbitoDao
+    abstract fun unidadDao(): UnidadDao
 
     companion object {
         private const val NOMBRE = "ollin_actividades.db"

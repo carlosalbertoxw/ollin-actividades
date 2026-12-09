@@ -19,9 +19,12 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,6 +33,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
+import com.carlosalbertoxw.ollin.actividades.ui.components.LocalAmbitos
+import com.carlosalbertoxw.ollin.actividades.ui.components.LocalUnidades
 import com.carlosalbertoxw.ollin.actividades.ui.nav.Destino
 import com.carlosalbertoxw.ollin.actividades.ui.nav.Rutas
 import com.carlosalbertoxw.ollin.actividades.ui.screens.AcercaDePantalla
@@ -41,6 +46,7 @@ import com.carlosalbertoxw.ollin.actividades.ui.screens.CapturaPantalla
 import com.carlosalbertoxw.ollin.actividades.ui.screens.CategoriasPantalla
 import com.carlosalbertoxw.ollin.actividades.ui.screens.HabitosPantalla
 import com.carlosalbertoxw.ollin.actividades.ui.screens.HoyPantalla
+import com.carlosalbertoxw.ollin.actividades.ui.screens.UnidadesPantalla
 import java.time.LocalDate
 
 @Composable
@@ -55,6 +61,25 @@ fun OllinRaiz(contenedor: Contenedor) {
     // En Habitos manda su propio boton; dos flotantes encimados no se entienden.
     val muestraCaptura = destinoActual != null && destinoActual != Destino.HABITOS
 
+    // Los ambitos se observan una vez aqui y bajan a todas las pantallas: casi
+    // cada renglon pinta el icono y el color del suyo.
+    val ambitos by contenedor.repositorio.observaAmbitos()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val unidades by contenedor.repositorio.observaUnidades()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    CompositionLocalProvider(LocalAmbitos provides ambitos, LocalUnidades provides unidades) {
+        Estructura(contenedor, nav, destinoActual, muestraCaptura)
+    }
+}
+
+@Composable
+private fun Estructura(
+    contenedor: Contenedor,
+    nav: NavHostController,
+    destinoActual: Destino?,
+    muestraCaptura: Boolean
+) {
     Scaffold(
         bottomBar = {
             if (destinoActual != null) {
@@ -173,10 +198,15 @@ fun OllinRaiz(contenedor: Contenedor) {
                     CategoriasPantalla(contenedor) { nav.popBackStack() }
                 }
 
+                composable(Rutas.UNIDADES) {
+                    UnidadesPantalla(contenedor) { nav.popBackStack() }
+                }
+
                 composable(Rutas.AJUSTES) {
                     AjustesPantalla(
                         contenedor = contenedor,
                         alAbrirCategorias = { nav.navigate(Rutas.CATEGORIAS) },
+                        alAbrirUnidades = { nav.navigate(Rutas.UNIDADES) },
                         alAbrirArchivo = { nav.navigate(Rutas.ARCHIVO) },
                         alAbrirAcercaDe = { nav.navigate(Rutas.ACERCA_DE) },
                         alCerrar = { nav.popBackStack() }

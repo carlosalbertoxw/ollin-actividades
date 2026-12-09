@@ -6,7 +6,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -47,6 +46,65 @@ interface CategoriaDao {
 
     @Delete
     suspend fun elimina(categoria: Categoria)
+
+    @Query("SELECT COUNT(*) FROM categoria WHERE ambitoId = :ambitoId")
+    suspend fun cuantasDelAmbito(ambitoId: Long): Int
+}
+
+@Dao
+interface AmbitoDao {
+
+    @Query("SELECT * FROM ambito ORDER BY orden, nombre")
+    fun observaTodos(): Flow<List<Ambito>>
+
+    @Query("SELECT * FROM ambito ORDER BY orden, nombre")
+    suspend fun todos(): List<Ambito>
+
+    @Query("SELECT * FROM ambito WHERE id = :id")
+    suspend fun porId(id: Long): Ambito?
+
+    @Query("SELECT COUNT(*) FROM ambito")
+    suspend fun cuenta(): Int
+
+    @Query("SELECT COALESCE(MAX(orden), -1) + 1 FROM ambito")
+    suspend fun siguienteOrden(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun inserta(ambito: Ambito): Long
+
+    @Update
+    suspend fun actualiza(ambito: Ambito)
+
+    @Delete
+    suspend fun elimina(ambito: Ambito)
+}
+
+@Dao
+interface UnidadDao {
+
+    @Query("SELECT * FROM unidad ORDER BY orden, nombre")
+    fun observaTodas(): Flow<List<Unidad>>
+
+    @Query("SELECT * FROM unidad ORDER BY orden, nombre")
+    suspend fun todas(): List<Unidad>
+
+    @Query("SELECT * FROM unidad WHERE id = :id")
+    suspend fun porId(id: Long): Unidad?
+
+    @Query("SELECT COUNT(*) FROM unidad")
+    suspend fun cuenta(): Int
+
+    @Query("SELECT COALESCE(MAX(orden), -1) + 1 FROM unidad")
+    suspend fun siguienteOrden(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun inserta(unidad: Unidad): Long
+
+    @Update
+    suspend fun actualiza(unidad: Unidad)
+
+    @Delete
+    suspend fun elimina(unidad: Unidad)
 }
 
 @Dao
@@ -98,14 +156,14 @@ interface ActividadDao {
         SELECT a.*,
                c.nombre  AS categoriaNombre,
                c.colorHex AS categoriaColor,
-               c.ambito  AS categoriaAmbito,
+               c.ambitoId AS categoriaAmbitoId,
                h.nombre  AS habitoNombre
         FROM actividad a
         LEFT JOIN categoria c ON c.id = a.categoriaId
         LEFT JOIN habito h ON h.id = a.habitoId
         WHERE (:categoriaId IS NULL OR a.categoriaId = :categoriaId)
           AND (:estado IS NULL OR a.estado = :estado)
-          AND (:ambito IS NULL OR c.ambito = :ambito)
+          AND (:ambitoId IS NULL OR c.ambitoId = :ambitoId)
           AND (:desde IS NULL OR a.dia >= :desde)
           AND (:hasta IS NULL OR a.dia <= :hasta)
           AND (
@@ -120,7 +178,7 @@ interface ActividadDao {
     fun observaDetalladas(
         texto: String = "",
         estado: EstadoActividad? = null,
-        ambito: Ambito? = null,
+        ambitoId: Long? = null,
         categoriaId: Long? = null,
         desde: LocalDate? = null,
         hasta: LocalDate? = null,
@@ -132,7 +190,7 @@ interface ActividadDao {
         SELECT a.*,
                c.nombre  AS categoriaNombre,
                c.colorHex AS categoriaColor,
-               c.ambito  AS categoriaAmbito,
+               c.ambitoId AS categoriaAmbitoId,
                h.nombre  AS habitoNombre
         FROM actividad a
         LEFT JOIN categoria c ON c.id = a.categoriaId
@@ -152,7 +210,7 @@ interface ActividadDao {
         SELECT a.*,
                c.nombre  AS categoriaNombre,
                c.colorHex AS categoriaColor,
-               c.ambito  AS categoriaAmbito,
+               c.ambitoId AS categoriaAmbitoId,
                h.nombre  AS habitoNombre
         FROM actividad a
         LEFT JOIN categoria c ON c.id = a.categoriaId
@@ -170,7 +228,7 @@ interface ActividadDao {
         SELECT a.*,
                c.nombre  AS categoriaNombre,
                c.colorHex AS categoriaColor,
-               c.ambito  AS categoriaAmbito,
+               c.ambitoId AS categoriaAmbitoId,
                h.nombre  AS habitoNombre
         FROM actividad a
         LEFT JOIN categoria c ON c.id = a.categoriaId
@@ -221,7 +279,7 @@ interface ActividadDao {
         SELECT a.categoriaId AS categoriaId,
                c.nombre      AS nombre,
                c.colorHex    AS colorHex,
-               c.ambito      AS ambito,
+               c.ambitoId    AS ambitoId,
                CAST(COALESCE(SUM(a.duracionMinutos), 0) AS INTEGER) AS minutos,
                COUNT(a.id)   AS conteo
         FROM actividad a
@@ -248,13 +306,13 @@ interface ActividadDao {
 
     @Query(
         """
-        SELECT c.ambito AS ambito,
+        SELECT c.ambitoId AS ambitoId,
                CAST(COALESCE(SUM(a.duracionMinutos), 0) AS INTEGER) AS minutos,
                COUNT(a.id) AS conteo
         FROM actividad a
         LEFT JOIN categoria c ON c.id = a.categoriaId
         WHERE a.dia BETWEEN :desde AND :hasta AND a.estado = 'COMPLETADO'
-        GROUP BY c.ambito
+        GROUP BY c.ambitoId
         ORDER BY minutos DESC
         """
     )
@@ -270,17 +328,29 @@ interface ActividadDao {
     )
     fun observaConteoPorEstado(desde: LocalDate, hasta: LocalDate): Flow<List<ConteoEstado>>
 
-    /** Suma de la medida (km, repeticiones) de una unidad en un rango. */
+    /**
+     * Lo que se midio en un rango, sumado por unidad: los kilometros con los
+     * kilometros y las paginas con las paginas. Solo las unidades que se usaron.
+     */
     @Query(
         """
-        SELECT COALESCE(SUM(a.cantidad), 0.0)
+        SELECT a.unidadId AS unidadId,
+               COALESCE(SUM(a.cantidad), 0.0) AS total,
+               COUNT(a.id) AS conteo
         FROM actividad a
         WHERE a.dia BETWEEN :desde AND :hasta
           AND a.estado = 'COMPLETADO'
-          AND a.unidad = :unidad
+          AND a.unidadId IS NOT NULL
+          AND a.cantidad IS NOT NULL
+        GROUP BY a.unidadId
+        ORDER BY total DESC
         """
     )
-    fun observaSumaDeUnidad(unidad: String, desde: LocalDate, hasta: LocalDate): Flow<Double>
+    fun observaTotalPorUnidad(desde: LocalDate, hasta: LocalDate): Flow<List<TotalUnidad>>
+
+    /** Cuantas actividades se miden en una unidad. Decide el aviso antes de borrarla. */
+    @Query("SELECT COUNT(*) FROM actividad WHERE unidadId = :unidadId")
+    suspend fun cuantasConUnidad(unidadId: Long): Int
 
     // ---- Habitos ----
 

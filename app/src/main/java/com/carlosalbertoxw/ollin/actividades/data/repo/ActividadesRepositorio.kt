@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
 import com.carlosalbertoxw.ollin.actividades.data.db.ActividadDetallada
+import com.carlosalbertoxw.ollin.actividades.data.db.Ambito
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.ConteoEstado
 import com.carlosalbertoxw.ollin.actividades.data.db.CumplimientoDia
@@ -12,6 +13,8 @@ import com.carlosalbertoxw.ollin.actividades.data.db.OllinDatabase
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalAmbito
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalCategoria
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalDia
+import com.carlosalbertoxw.ollin.actividades.data.db.TotalUnidad
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.data.excel.DatosExportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.EsquemaExportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.ExportadorExcel
@@ -19,10 +22,10 @@ import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import com.carlosalbertoxw.ollin.actividades.data.excel.ImportadorExcel
 import com.carlosalbertoxw.ollin.actividades.data.excel.OpcionesImportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.ResultadoImportacion
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
+import com.carlosalbertoxw.ollin.actividades.data.prefs.MetasHeredadas
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
+import com.carlosalbertoxw.ollin.actividades.domain.model.normalizaClave
 import com.carlosalbertoxw.ollin.actividades.domain.usecase.CalendarioHabito
 import com.carlosalbertoxw.ollin.actividades.domain.usecase.Rachas
 import com.carlosalbertoxw.ollin.actividades.domain.usecase.ResumenRacha
@@ -73,6 +76,8 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
     private val categorias = db.categoriaDao()
     private val habitos = db.habitoDao()
     private val actividades = db.actividadDao()
+    private val ambitos = db.ambitoDao()
+    private val unidades = db.unidadDao()
 
     // ---------------- Consultas ----------------
 
@@ -80,10 +85,14 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
 
     fun observaTodasLasCategorias(): Flow<List<Categoria>> = categorias.observaTodas()
 
+    fun observaAmbitos(): Flow<List<Ambito>> = ambitos.observaTodos()
+
+    fun observaUnidades(): Flow<List<Unidad>> = unidades.observaTodas()
+
     fun observaActividades(
         texto: String = "",
         estado: EstadoActividad? = null,
-        ambito: Ambito? = null,
+        ambitoId: Long? = null,
         categoriaId: Long? = null,
         desde: LocalDate? = null,
         hasta: LocalDate? = null,
@@ -91,7 +100,7 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
     ): Flow<List<ActividadDetallada>> = actividades.observaDetalladas(
         texto = texto.trim(),
         estado = estado,
-        ambito = ambito,
+        ambitoId = ambitoId,
         categoriaId = categoriaId,
         desde = desde,
         hasta = hasta,
@@ -118,8 +127,8 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
     fun observaConteoPorEstado(desde: LocalDate, hasta: LocalDate): Flow<List<ConteoEstado>> =
         actividades.observaConteoPorEstado(desde, hasta)
 
-    fun observaSumaDeUnidad(unidad: Unidad, desde: LocalDate, hasta: LocalDate): Flow<Double> =
-        actividades.observaSumaDeUnidad(unidad.name, desde, hasta)
+    fun observaTotalPorUnidad(desde: LocalDate, hasta: LocalDate): Flow<List<TotalUnidad>> =
+        actividades.observaTotalPorUnidad(desde, hasta)
 
     fun observaCumplimientoGlobal(desde: LocalDate, hasta: LocalDate): Flow<List<CumplimientoDia>> =
         actividades.observaCumplimientoGlobal(desde, hasta)
@@ -224,7 +233,7 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
         categoriaId: Long? = null,
         habitoId: Long? = null,
         notas: String? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ): Long {
         val ahora = Tiempo.ahora()
         cierraLoQueCorra(ahora)
@@ -236,7 +245,7 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
                 estado = EstadoActividad.EN_CURSO,
                 inicio = ahora,
                 dia = Tiempo.dia(ahora),
-                unidad = unidad,
+                unidadId = unidadId,
                 notas = notas?.takeIf { it.isNotBlank() }
             )
         )
@@ -364,6 +373,88 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
 
     suspend fun eliminaCategoria(categoria: Categoria) = categorias.elimina(categoria)
 
+    // ---------------- Ambitos y unidades ----------------
+
+    /**
+     * Guarda un ambito. Si el nombre ya lo tiene otro —sin importar acentos ni
+     * mayusculas—, no escribe nada y devuelve ese otro para poder decir cual
+     * estorba: el indice unico solo distingue el texto exacto.
+     */
+    suspend fun guardaAmbito(ambito: Ambito): Ambito? {
+        val clave = ambito.nombre.normalizaClave()
+        val choque = ambitos.todos().firstOrNull {
+            it.id != ambito.id && it.nombre.normalizaClave() == clave
+        }
+        if (choque != null) return choque
+        if (ambito.id == 0L) {
+            ambitos.inserta(ambito.copy(orden = ambitos.siguienteOrden()))
+        } else {
+            ambitos.actualiza(ambito)
+        }
+        return null
+    }
+
+    /** Sus categorias no se borran: quedan sin ambito, por la llave foranea. */
+    suspend fun eliminaAmbito(ambito: Ambito) = ambitos.elimina(ambito)
+
+    suspend fun cuantasCategoriasDelAmbito(ambitoId: Long): Int =
+        categorias.cuantasDelAmbito(ambitoId)
+
+    /** Igual que [guardaAmbito]: devuelve la unidad que ya usa ese nombre. */
+    suspend fun guardaUnidad(unidad: Unidad): Unidad? {
+        val clave = unidad.nombre.normalizaClave()
+        val choque = unidades.todas().firstOrNull {
+            it.id != unidad.id && it.nombre.normalizaClave() == clave
+        }
+        if (choque != null) return choque
+        if (unidad.id == 0L) {
+            unidades.inserta(unidad.copy(orden = unidades.siguienteOrden()))
+        } else {
+            unidades.actualiza(unidad)
+        }
+        return null
+    }
+
+    /** La cifra de las actividades medidas en ella se queda, sin unidad. */
+    suspend fun eliminaUnidad(unidad: Unidad) = unidades.elimina(unidad)
+
+    suspend fun cuantasActividadesConUnidad(unidadId: Long): Int =
+        actividades.cuantasConUnidad(unidadId)
+
+    /**
+     * Pasa a los ambitos las metas que cambiaste cuando vivian en Ajustes. La
+     * migracion a la version 4 dejo Trabajo con id 1 y Actividad fisica con
+     * id 2, con las metas por omision; aqui se les pone la tuya. Si alguno ya
+     * no existe, esa meta no tiene a donde ir y se descarta.
+     */
+    suspend fun heredaMetas(metas: MetasHeredadas) {
+        // Una meta en cero era la forma de no tener meta.
+        metas.trabajoMinutos?.let { minutos ->
+            ambitos.porId(1)?.let {
+                ambitos.actualiza(
+                    it.copy(
+                        metaMinutos = minutos.takeIf { m ->
+                            m >
+                                0
+                        }
+                    )
+                )
+            }
+        }
+        metas.fisicoMinutos?.let { minutos ->
+            ambitos.porId(2)?.let {
+                ambitos.actualiza(
+                    it.copy(
+                        metaMinutos = minutos.takeIf { m ->
+                            m >
+                                0
+                        }
+                    )
+                )
+            }
+        }
+    }
+
     // ---------------- Archivo ----------------
 
     fun observaConteoActividades(): Flow<Int> = actividades.observaConteo()
@@ -385,17 +476,28 @@ class ActividadesRepositorio(private val db: OllinDatabase, private val resolver
                 ?: error("No se pudo abrir el archivo seleccionado")
         }
 
-    suspend fun exporta(uri: Uri, esquema: EsquemaExportacion, hojas: Set<HojaExportable>) =
-        withContext(Dispatchers.IO) {
-            val datos = DatosExportacion(
-                categorias = categorias.todas(),
-                habitos = habitos.todos(),
-                actividades = actividades.todas()
-            )
-            abreParaEscribir(uri).use { salida ->
-                ExportadorExcel(datos, esquema, hojas).escribeEn(salida)
-            }
+    /**
+     * [configuracion] son los renglones de la hoja Configuracion. Los arma
+     * quien tiene las preferencias, no el repositorio, que solo sabe de la base.
+     */
+    suspend fun exporta(
+        uri: Uri,
+        esquema: EsquemaExportacion,
+        hojas: Set<HojaExportable>,
+        configuracion: List<Pair<String, String>> = emptyList()
+    ) = withContext(Dispatchers.IO) {
+        val datos = DatosExportacion(
+            categorias = categorias.todas(),
+            habitos = habitos.todos(),
+            actividades = actividades.todas(),
+            ambitos = ambitos.todos(),
+            unidades = unidades.todas(),
+            configuracion = configuracion
+        )
+        abreParaEscribir(uri).use { salida ->
+            ExportadorExcel(datos, esquema, hojas).escribeEn(salida)
         }
+    }
 
     /**
      * Abre el destino elegido en el selector del sistema.

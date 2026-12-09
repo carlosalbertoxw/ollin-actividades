@@ -27,11 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosalbertoxw.ollin.actividades.data.db.ActividadDetallada
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.components.AyudaDePantalla
 import com.carlosalbertoxw.ollin.actividades.ui.components.EstadoVacio
+import com.carlosalbertoxw.ollin.actividades.ui.components.LocalAmbitos
 import com.carlosalbertoxw.ollin.actividades.ui.components.RenglonActividad
 import com.carlosalbertoxw.ollin.actividades.ui.components.Tutorial
 import com.carlosalbertoxw.ollin.actividades.ui.components.iconoDe
@@ -42,6 +42,7 @@ import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
 fun ActividadesPantalla(contenedor: Contenedor, alAbrirActividad: (Long) -> Unit) {
     val vm = recuerdaVm("actividades") { ActividadesVm(contenedor.repositorio) }
     val filtro by vm.filtro.collectAsStateWithLifecycle()
+    val ambitos = LocalAmbitos.current
     val actividades by vm.actividades.collectAsStateWithLifecycle()
     val colores = LocalColoresOllin.current
 
@@ -97,23 +98,23 @@ fun ActividadesPantalla(contenedor: Contenedor, alAbrirActividad: (Long) -> Unit
                         label = { Text(estado.etiqueta) }
                     )
                 }
-                items(Ambito.entries.toList()) { ambito ->
+                items(ambitos, key = { "ambito-${it.id}" }) { ambito ->
                     FilterChip(
-                        selected = filtro.ambito == ambito,
+                        selected = filtro.ambitoId == ambito.id,
                         onClick = {
                             vm.actualiza {
                                 it.copy(
-                                    ambito = if (it.ambito ==
-                                        ambito
+                                    ambitoId = if (it.ambitoId ==
+                                        ambito.id
                                     ) {
                                         null
                                     } else {
-                                        ambito
+                                        ambito.id
                                     }
                                 )
                             }
                         },
-                        label = { Text(ambito.etiqueta) },
+                        label = { Text(ambito.nombre) },
                         leadingIcon = {
                             Icon(
                                 iconoDe(ambito),

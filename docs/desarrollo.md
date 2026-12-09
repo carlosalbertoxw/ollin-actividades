@@ -95,14 +95,15 @@ Sin emulador. Robolectric para lo que necesita `Context`.
 |---|---|
 | [`RachasTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RachasTest.kt) | Rachas por día, por semana y por ciclos |
 | [`TiempoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/TiempoTest.kt) | Formato de duración y cronómetro, redondeo de minutos, máscara de días, unidades |
-| [`RepositorioTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RepositorioTest.kt) | Reglas de escritura del repositorio sobre una base en memoria |
-| [`SembradorTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/SembradorTest.kt) | El catálogo semilla y su idempotencia |
+| [`RepositorioTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RepositorioTest.kt) | Reglas de escritura del repositorio sobre una base en memoria, incluidos ámbitos y unidades: nombres repetidos, borrar sin perder categorías ni cifras, totales por unidad y las metas heredadas de Ajustes |
+| [`SembradorTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/SembradorTest.kt) | El catálogo semilla —ámbitos, unidades y categorías— y su idempotencia |
+| [`MigracionDeAmbitosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/MigracionDeAmbitosTest.kt) | La migración de la versión 3 a la 4 sobre una bitácora real, en la JVM: ámbitos y unidades traducidos y ninguna referencia perdida |
 | [`ClavePinTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ClavePinTest.kt) | Derivación del PIN: sal, determinismo y comparación |
 | [`BloqueoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/BloqueoTest.kt) | Preferencias del candado y la gracia de `ControlBloqueo`: solo para el viaje al selector, y se gasta al usarla |
-| [`AjustesRepositorioTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/AjustesRepositorioTest.kt) | Valores de fábrica, acotado de metas y selección de hojas |
+| [`AjustesRepositorioTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/AjustesRepositorioTest.kt) | Valores de fábrica, acotado de la duración rápida y selección de hojas |
 | [`ExcelRoundTripTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ExcelRoundTripTest.kt) | Escritor y lector de `.xlsx` |
 | [`ImportadorTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ImportadorTest.kt) | La hoja de Registros: exportar e importar deja los datos iguales |
-| [`ImportadorCatalogosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ImportadorCatalogosTest.kt) | Las pestañas de Categorias, Habitos y Diccionarios, y la cadencia de ida y vuelta |
+| [`ImportadorCatalogosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ImportadorCatalogosTest.kt) | Las pestañas de Ambitos, Unidades, Categorias, Habitos y Diccionarios, y la cadencia de ida y vuelta |
 | [`XlsxLectorSeguridadTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/XlsxLectorSeguridadTest.kt) | Lo que un `.xlsx` preparado no puede conseguir: DOCTYPE, zip bomb, miles de partes, filas y columnas fuera de Excel, el tope total de casillas —que cobra también las filas vacías de relleno— y hojas que apuntan a la misma parte |
 | [`XlsxLectorBlindajeTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/XlsxLectorBlindajeTest.kt) | Que el lector siga abriendo libros aunque el SAX del sistema rechace las banderas de seguridad |
 | [`RecordatoriosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RecordatoriosTest.kt) | Qué avisa el planificador y qué no: hora, cadencia, meta diaria, hábito cumplido o pausado, tareas pendientes |

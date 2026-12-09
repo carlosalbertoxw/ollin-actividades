@@ -5,17 +5,17 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.DiasSemana
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Frecuencia
+import com.carlosalbertoxw.ollin.actividades.domain.model.IconoAmbito
 import com.carlosalbertoxw.ollin.actividades.domain.model.ModoCiclo
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
  * Las entidades de Room son tambien el modelo de dominio. Con un solo modulo,
@@ -24,17 +24,93 @@ import java.time.temporal.ChronoUnit
 
 @Entity(
     tableName = "categoria",
-    indices = [Index(value = ["nombre"], unique = true), Index("ambito")]
+    indices = [Index(value = ["nombre"], unique = true), Index("ambitoId")],
+    foreignKeys = [
+        ForeignKey(
+            entity = Ambito::class,
+            parentColumns = ["id"],
+            childColumns = ["ambitoId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ]
 )
 data class Categoria(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nombre: String,
-    /** Decide en que analitica suma y que icono se le pone. */
-    val ambito: Ambito,
+    /**
+     * Decide en que analitica suma y que icono se le pone. Nulo es "sin
+     * ambito": lo que queda cuando se borra el ambito, que no se lleva sus
+     * categorias consigo.
+     */
+    val ambitoId: Long? = null,
     val colorHex: String? = null,
     val archivada: Boolean = false,
     val orden: Int = 0
 )
+
+/**
+ * El ambito es el lente con el que se mira un registro: trabajo, cuerpo,
+ * habitos, lo personal. Es lo que permite que una sola tabla de actividades
+ * sirva de bitacora de trabajo, de monitor de ejercicio y de tracker de
+ * habitos sin tres modelos paralelos.
+ *
+ * Hasta la version 3 eran cuatro fijos en el codigo. Ahora son tuyos: se
+ * crean, se renombran y se borran desde Categorias, que ya los usaba para
+ * agrupar. Los cuatro de antes son los que siembra la app al instalarse.
+ */
+@Entity(
+    tableName = "ambito",
+    indices = [Index(value = ["nombre"], unique = true)]
+)
+data class Ambito(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    /** De la misma paleta que las categorias, que lo heredan cuando no traen el suyo. */
+    val colorHex: String? = null,
+    val icono: IconoAmbito = IconoAmbito.ESTRELLA,
+    /**
+     * Minutos al dia que quieres dedicarle. Nulo es sin meta. Con meta, la
+     * pantalla de hoy le pone su tarjeta de avance.
+     */
+    val metaMinutos: Int? = null,
+    val orden: Int = 0
+)
+
+/**
+ * Unidad de la medida opcional que acompana a una actividad. El tiempo ya lo
+ * cubren las marcas de inicio y fin; esto es para el esfuerzo que el reloj no
+ * ve: los 5 km de una carrera o las 30 repeticiones de una serie.
+ *
+ * Hasta la version 3 eran nueve fijas en el codigo; ahora se crean las que
+ * hagan falta —brazadas, libros, litros— desde Ajustes.
+ */
+@Entity(
+    tableName = "unidad",
+    indices = [Index(value = ["nombre"], unique = true)]
+)
+data class Unidad(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Como se elige: "Kilómetros". */
+    val nombre: String,
+    /** Como se escribe junto a la cifra: "km". Vacia, la cifra va sola. */
+    val abreviatura: String = "",
+    /** Cuantos decimales se muestran. Los kilometros llevan dos; los pasos, ninguno. */
+    val decimales: Int = 0,
+    val orden: Int = 0
+) {
+    fun formatea(cantidad: Double): String {
+        // Locale explicito: con el del sistema, "5.25 km" se volveria "5,25 km"
+        // en un telefono en aleman y las pruebas dependerian de donde corren.
+        val texto = if (decimales <= 0) {
+            cantidad.toLong().toString()
+        } else {
+            String.format(Locale.forLanguageTag("es-MX"), "%.${decimales}f", cantidad)
+                .trimEnd('0')
+                .trimEnd('.', ',')
+        }
+        return if (abreviatura.isBlank()) texto else "$texto $abreviatura"
+    }
+}
 
 /**
  * El registro. Es la unica tabla que crece con el uso diario.
@@ -53,7 +129,8 @@ data class Categoria(
         Index("inicio"),
         Index("estado"),
         Index("categoriaId"),
-        Index("habitoId")
+        Index("habitoId"),
+        Index("unidadId")
     ],
     foreignKeys = [
         ForeignKey(
@@ -66,6 +143,12 @@ data class Categoria(
             entity = Habito::class,
             parentColumns = ["id"],
             childColumns = ["habitoId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = Unidad::class,
+            parentColumns = ["id"],
+            childColumns = ["unidadId"],
             onDelete = ForeignKey.SET_NULL
         )
     ]
@@ -90,7 +173,11 @@ data class Actividad(
     val duracionMinutos: Int? = null,
     /** Medida opcional del esfuerzo que el reloj no ve. */
     val cantidad: Double? = null,
-    val unidad: Unidad = Unidad.NINGUNA,
+    /**
+     * En que se mide [cantidad]. Nula es sin medida, y tambien lo que queda
+     * cuando se borra la unidad: la cifra se conserva, sola.
+     */
+    val unidadId: Long? = null,
     /** Si viene de un habito, aqui esta el vinculo que alimenta la racha. */
     val habitoId: Long? = null,
     val notas: String? = null,

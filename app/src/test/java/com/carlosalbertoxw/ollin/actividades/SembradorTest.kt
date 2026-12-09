@@ -7,7 +7,6 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.OllinDatabase
 import com.carlosalbertoxw.ollin.actividades.data.db.Sembrador
 import com.carlosalbertoxw.ollin.actividades.data.db.Semilla
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,7 +34,7 @@ class SembradorTest {
             ApplicationProvider.getApplicationContext(),
             OllinDatabase::class.java
         ).allowMainThreadQueries().build()
-        sembrador = Sembrador(db.categoriaDao())
+        sembrador = Sembrador(db.categoriaDao(), db.ambitoDao(), db.unidadDao())
     }
 
     @After
@@ -58,11 +57,27 @@ class SembradorTest {
     }
 
     @Test
-    fun `los cuatro ambitos quedan representados`() = runTest {
+    fun `los cuatro ambitos nacen con sus categorias`() = runTest {
         sembrador.sembrarSiHaceFalta()
 
-        val ambitos = db.categoriaDao().todas().map { it.ambito }.toSet()
-        assertEquals(Ambito.entries.toSet(), ambitos)
+        val ambitos = db.ambitoDao().todos()
+        assertEquals(Semilla.AMBITOS.map { it.nombre }, ambitos.map { it.nombre })
+        val usados = db.categoriaDao().todas().map { it.ambitoId }.toSet()
+        assertEquals("Ninguna queda sin ambito", ambitos.map { it.id }.toSet(), usados)
+        // Las dos metas que antes vivian en Ajustes, con sus mismos valores.
+        val metas = ambitos.associate { it.nombre to it.metaMinutos }
+        assertEquals(300, metas["Trabajo"])
+        assertEquals(30, metas["Actividad física"])
+    }
+
+    @Test
+    fun `las unidades de siempre quedan sembradas`() = runTest {
+        sembrador.sembrarSiHaceFalta()
+
+        val unidades = db.unidadDao().todas()
+        assertEquals(Semilla.UNIDADES.map { it.nombre }, unidades.map { it.nombre })
+        assertEquals("km", unidades.first().abreviatura)
+        assertEquals(2, unidades.first().decimales)
     }
 
     @Test
@@ -86,11 +101,14 @@ class SembradorTest {
      */
     @Test
     fun `con una sola categoria propia ya no siembra`() = runTest {
-        db.categoriaDao().inserta(Categoria(nombre = "La mia", ambito = Ambito.PERSONAL))
+        db.categoriaDao().inserta(Categoria(nombre = "La mia"))
 
         sembrador.sembrarSiHaceFalta()
 
         assertEquals(1, db.categoriaDao().cuenta())
         assertEquals("La mia", db.categoriaDao().todas().single().nombre)
+        // Tampoco ambitos ni unidades: quien ya tiene catalogo decidio el suyo.
+        assertEquals(0, db.ambitoDao().cuenta())
+        assertEquals(0, db.unidadDao().cuenta())
     }
 }

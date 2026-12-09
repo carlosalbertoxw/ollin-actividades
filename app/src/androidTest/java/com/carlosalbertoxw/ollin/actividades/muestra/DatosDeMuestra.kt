@@ -9,7 +9,6 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Habito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Frecuencia
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import com.carlosalbertoxw.ollin.actividades.ui.restauraDeFabrica
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,6 +37,9 @@ class DatosDeMuestra {
     private val contenedor = ApplicationProvider.getApplicationContext<OllinApp>().contenedor
     private val repo = contenedor.repositorio
     private val azar = Random(SEMILLA)
+
+    /** La unidad de las caminatas de los dias de trabajo. La pone [carga] al sembrar. */
+    private var pasosId: Long? = null
     private val hoy = Tiempo.hoy()
     private val ahora = Tiempo.ahora()
 
@@ -70,6 +72,8 @@ class DatosDeMuestra {
         contenedor.ajustes.marcaRespaldo()
 
         val categoria = repo.observaTodasLasCategorias().first().associate { it.nombre to it.id }
+        val unidad = repo.observaUnidades().first().associate { it.nombre to it.id }
+        pasosId = unidad["Pasos"]
         val desde = hoy.minusDays(DIAS_DE_HISTORIA)
         val creado = Tiempo.instante(desde.atStartOfDay()).toEpochMilli()
 
@@ -147,10 +151,10 @@ class DatosDeMuestra {
             val constancia = if (dia.isAfter(hoy.minusDays(DIAS_SIN_FALLAR))) 100 else 80
             if (azar.nextInt(100) < constancia) cumple(meditar, dia, 7, 5)
             if (azar.nextInt(100) < constancia) {
-                cumple(leer, dia, 21, 40, cantidad = 20.0, unidad = Unidad.PAGINAS)
+                cumple(leer, dia, 21, 40, cantidad = 20.0, unidadId = unidad["Páginas"])
             }
             if (azar.nextInt(100) < constancia) {
-                cumple(agua, dia, 20, 0, cantidad = 8.0, unidad = Unidad.VASOS)
+                cumple(agua, dia, 20, 0, cantidad = 8.0, unidadId = unidad["Vasos"])
             }
             if (dia.dayOfWeek in DIAS_DE_GIMNASIO && azar.nextInt(100) < constancia) {
                 cumple(gimnasio, dia, 19, 10)
@@ -158,7 +162,7 @@ class DatosDeMuestra {
             if (dia.dayOfWeek in DIAS_DE_CORRER) {
                 val km = 5.0 + azar.nextInt(0, 30) / 10.0
                 val minutos = (km * MINUTOS_POR_KM).toInt()
-                cumple(correr, dia, 7, 30, minutos, km, Unidad.KILOMETROS)
+                cumple(correr, dia, 7, 30, minutos, km, unidad["Kilómetros"])
             }
             if (dia.toEpochDay() % 7 == 0L) cumple(familia, dia, 20, 0)
             dia = dia.plusDays(1)
@@ -176,7 +180,7 @@ class DatosDeMuestra {
             0,
             45,
             4_800.0,
-            Unidad.PASOS
+            unidad["Pasos"]
         )
         if (hoy.dayOfWeek in FIN_DE_SEMANA) {
             registro("Desayuno en familia", categoria["Familia"], hoy, 9, 0, 60)
@@ -204,7 +208,7 @@ class DatosDeMuestra {
         minuto: Int,
         minutos: Int? = null,
         cantidad: Double? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ) {
         repo.guarda(
             Actividad(
@@ -216,7 +220,7 @@ class DatosDeMuestra {
                 dia = dia,
                 duracionMinutos = minutos ?: habito.minutosSugeridos ?: 0,
                 cantidad = cantidad,
-                unidad = unidad
+                unidadId = unidadId
             )
         )
     }
@@ -227,12 +231,12 @@ class DatosDeMuestra {
         minuto: Int,
         minutos: Int? = null,
         cantidad: Double? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ) {
         val fin = Tiempo.instante(
             hoy.atTime(hora, minuto)
         ).plusSeconds((minutos ?: habito.minutosSugeridos ?: 0) * 60L)
-        if (fin.isBefore(ahora)) cumple(habito, hoy, hora, minuto, minutos, cantidad, unidad)
+        if (fin.isBefore(ahora)) cumple(habito, hoy, hora, minuto, minutos, cantidad, unidadId)
     }
 
     /** Un registro suelto: completado si ya termino a esta hora, pendiente si no. */
@@ -244,7 +248,7 @@ class DatosDeMuestra {
         minuto: Int,
         minutos: Int,
         cantidad: Double? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ) {
         val inicio = Tiempo.instante(dia.atTime(hora, minuto))
         val yaPaso = inicio.plusSeconds(minutos * 60L).isBefore(ahora)
@@ -257,7 +261,7 @@ class DatosDeMuestra {
                 dia = dia,
                 duracionMinutos = minutos,
                 cantidad = cantidad,
-                unidad = unidad
+                unidadId = unidadId
             )
         )
     }
@@ -307,7 +311,7 @@ class DatosDeMuestra {
         }
         if (azar.nextInt(100) < 50) {
             val pasos = azar.nextInt(3_000, 6_000).toDouble()
-            registro("Caminata", categoria["Caminata"], dia, 20, 0, 30, pasos, Unidad.PASOS)
+            registro("Caminata", categoria["Caminata"], dia, 20, 0, 30, pasos, pasosId)
         }
     }
 

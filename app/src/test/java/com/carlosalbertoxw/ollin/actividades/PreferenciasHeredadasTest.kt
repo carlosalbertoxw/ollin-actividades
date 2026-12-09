@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.carlosalbertoxw.ollin.actividades.data.prefs.Ajustes
 import com.carlosalbertoxw.ollin.actividades.data.prefs.AjustesRepositorio
+import com.carlosalbertoxw.ollin.actividades.data.prefs.MetasHeredadas
 import com.carlosalbertoxw.ollin.actividades.data.prefs.ModoBloqueo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -59,7 +60,12 @@ class PreferenciasHeredadasTest {
         val ajustes = repositorio.interpreta(comoLasDejoLaVersionAnterior())
 
         assertEquals(true, ajustes.temaOscuro)
-        assertEquals(420, ajustes.metaTrabajoMinutos)
+        // Las metas ya no son preferencias: las lee una sola vez el arranque
+        // para pasarlas a sus ambitos.
+        assertEquals(
+            MetasHeredadas(trabajoMinutos = 420, fisicoMinutos = null),
+            repositorio.leeMetas(comoLasDejoLaVersionAnterior())
+        )
         assertTrue(ajustes.recordatorios)
         assertEquals("1.0.1", ajustes.versionDisponible)
         assertEquals(ModoBloqueo.PIN, ajustes.modoBloqueo)
@@ -83,7 +89,7 @@ class PreferenciasHeredadasTest {
         val ajustes = repositorio.interpreta(revueltas)
 
         assertNull("El tema vuelve a seguir al sistema", ajustes.temaOscuro)
-        assertEquals(300, ajustes.metaTrabajoMinutos)
+        assertNull("Una meta ilegible no se hereda", repositorio.leeMetas(revueltas))
         // Contra el valor declarado y no contra uno escrito aqui: lo que se
         // afirma es "vuelve al de fabrica", no "vuelve a false". Si el de
         // fabrica cambia --y cambio--, esto lo sigue solo en vez de romperse.
@@ -165,7 +171,7 @@ class PreferenciasHeredadasTest {
     fun `sin nada guardado salen los valores de fabrica`() {
         val ajustes = repositorio.interpreta(mutablePreferencesOf())
 
-        assertEquals(300, ajustes.metaTrabajoMinutos)
+        assertNull(repositorio.leeMetas(mutablePreferencesOf()))
         assertEquals(ModoBloqueo.NINGUNO, ajustes.modoBloqueo)
         assertTrue(ajustes.buscarActualizaciones)
         assertNull(ajustes.versionDisponible)

@@ -1,8 +1,8 @@
 package com.carlosalbertoxw.ollin.actividades
 
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.domain.model.DiasSemana
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -93,8 +93,11 @@ class TiempoTest {
 
     @Test
     fun `la unidad formatea sin decimales sobrantes`() {
-        assertEquals("5 km", Unidad.KILOMETROS.formatea(5.0))
-        assertEquals("5.25 km", Unidad.KILOMETROS.formatea(5.25))
-        assertEquals("30 reps", Unidad.REPETICIONES.formatea(30.4))
+        val kilometros = Unidad(nombre = "Kilómetros", abreviatura = "km", decimales = 2)
+        val repeticiones = Unidad(nombre = "Repeticiones", abreviatura = "reps")
+        assertEquals("5 km", kilometros.formatea(5.0))
+        assertEquals("5.25 km", kilometros.formatea(5.25))
+        assertEquals("30 reps", repeticiones.formatea(30.4))
+        assertEquals("Sin abreviatura va sola", "12", Unidad(nombre = "Libros").formatea(12.0))
     }
 }

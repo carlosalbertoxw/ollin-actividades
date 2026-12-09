@@ -10,10 +10,8 @@ import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import com.carlosalbertoxw.ollin.actividades.data.excel.HojaLeida
 import com.carlosalbertoxw.ollin.actividades.data.excel.Ooxml
 import com.carlosalbertoxw.ollin.actividades.data.excel.XlsxLector
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -35,10 +33,15 @@ class ExcelRoundTripTest {
         Categoria(
             id = 1,
             nombre = "Enfoque profundo",
-            ambito = Ambito.TRABAJO,
+            ambitoId = AmbitosDePrueba.TRABAJO.id,
             colorHex = "#3D6DB5"
         ),
-        Categoria(id = 2, nombre = "Correr", ambito = Ambito.FISICO, colorHex = "#2F9E6E")
+        Categoria(
+            id = 2,
+            nombre = "Correr",
+            ambitoId = AmbitosDePrueba.FISICO.id,
+            colorHex = "#2F9E6E"
+        )
     )
 
     private val habitos = listOf(
@@ -55,7 +58,7 @@ class ExcelRoundTripTest {
         estado: EstadoActividad = EstadoActividad.COMPLETADO,
         habitoId: Long? = null,
         cantidad: Double? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ): Actividad {
         val inicio = Tiempo.instante(dia.atTime(hora))
         return Actividad(
@@ -74,7 +77,7 @@ class ExcelRoundTripTest {
             dia = dia,
             duracionMinutos = if (estado == EstadoActividad.COMPLETADO) minutos else null,
             cantidad = cantidad,
-            unidad = unidad,
+            unidadId = unidadId,
             habitoId = habitoId
         )
     }
@@ -89,7 +92,7 @@ class ExcelRoundTripTest {
             32,
             categoriaId = 2,
             cantidad = 5.0,
-            unidad = Unidad.KILOMETROS
+            unidadId = AmbitosDePrueba.KILOMETROS.id
         ),
         actividad(3, "Leer 20 minutos", hoy, LocalTime.of(7, 15), 20, habitoId = 7),
         actividad(
@@ -103,7 +106,14 @@ class ExcelRoundTripTest {
     )
 
     private fun exporta(esquema: EsquemaExportacion): ByteArray {
-        val datos = DatosExportacion(categorias, habitos, actividades, hoy)
+        val datos = DatosExportacion(
+            categorias,
+            habitos,
+            actividades,
+            hoy,
+            ambitos = AmbitosDePrueba.TODOS,
+            unidades = AmbitosDePrueba.UNIDADES
+        )
         val salida = ByteArrayOutputStream()
         ExportadorExcel(datos, esquema, HojaExportable.PREDETERMINADAS).escribeEn(salida)
         return salida.toByteArray()
@@ -147,6 +157,26 @@ class ExcelRoundTripTest {
 
         assertEquals(5.0, fila[8].numero!!, 0.001)
         assertEquals("Kilómetros", fila[9].comoTexto())
+    }
+
+    @Test
+    fun `los ambitos y las unidades salen con todo lo suyo`() {
+        val libro = XlsxLector.lee(exporta(EsquemaExportacion.EXTENDIDO).inputStream())
+
+        val ambitos = libro.hoja("Ambitos")!!.filas
+        assertEquals(
+            listOf("Ambito", "Color", "Icono", "Meta (min)", "Orden"),
+            ambitos[0].mapNotNull { it.comoTexto() }
+        )
+        val trabajo = ambitos.first { it[0].comoTexto() == "Trabajo" }
+        assertEquals("#3D6DB5", trabajo[1].comoTexto())
+        assertEquals("MALETIN", trabajo[2].comoTexto())
+        assertEquals(300.0, trabajo[3].numero!!, 0.0)
+
+        val unidades = libro.hoja("Unidades")!!.filas
+        val km = unidades.first { it[0].comoTexto() == "Kilómetros" }
+        assertEquals("km", km[1].comoTexto())
+        assertEquals(2.0, km[2].numero!!, 0.0)
     }
 
     @Test

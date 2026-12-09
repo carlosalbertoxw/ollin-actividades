@@ -53,6 +53,14 @@ class OllinApp : Application() {
                 contenedor.baseDeDatos
                 contenedor.sembrador.sembrarSiHaceFalta()
 
+                // Las metas del dia vivian en Ajustes hasta la version 4 de la
+                // base. La que hubieras cambiado se pasa a su ambito una sola
+                // vez; despues la clave se borra y esto ya no hace nada.
+                contenedor.ajustes.metasHeredadas()?.let { metas ->
+                    contenedor.repositorio.heredaMetas(metas)
+                    contenedor.ajustes.olvidaMetasHeredadas()
+                }
+
                 // El canal se crea al arrancar y no al primer aviso: asi los
                 // ajustes de notificaciones del sistema ensenan "Recordatorios"
                 // desde el principio, y no solo despues de que suene el primero.

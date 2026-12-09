@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.carlosalbertoxw.ollin.actividades.data.db.ActividadDetallada
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,7 +27,7 @@ enum class Rango(val etiqueta: String, val dias: Long?) {
 data class FiltroActividades(
     val texto: String = "",
     val estado: EstadoActividad? = null,
-    val ambito: Ambito? = null,
+    val ambitoId: Long? = null,
     val rango: Rango = Rango.SEMANA
 )
 
@@ -44,7 +43,7 @@ class ActividadesVm(private val repo: ActividadesRepositorio) : ViewModel() {
             repo.observaActividades(
                 texto = f.texto,
                 estado = f.estado,
-                ambito = f.ambito,
+                ambitoId = f.ambitoId,
                 desde = f.rango.desde(hoy),
                 hasta = if (f.rango == Rango.TODO) null else hoy
             )

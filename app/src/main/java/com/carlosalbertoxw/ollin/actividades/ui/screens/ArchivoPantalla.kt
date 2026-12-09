@@ -180,10 +180,11 @@ fun ArchivoPantalla(contenedor: Contenedor, alCerrar: () -> Unit) {
             // ----------------------------------------------------------- importar
             SeccionTitulo("Importar")
             Text(
-                "Lee un .xlsx y aprovecha las pestañas de Categorías, Hábitos, Diccionarios " +
-                    "y Registros que traiga. Reconoce los encabezados sin importar acentos ni " +
-                    "mayúsculas: para la bitácora, con una columna de fecha y otra de título " +
-                    "ya es suficiente.",
+                "Lee un .xlsx y aprovecha las pestañas de Ámbitos, Unidades, Categorías, " +
+                    "Hábitos, Diccionarios, Configuración y Registros que traiga. Tus ajustes " +
+                    "vuelven; el candado no viaja nunca. Reconoce los encabezados sin importar " +
+                    "acentos ni mayúsculas: para la bitácora, con una columna de fecha y otra " +
+                    "de título ya es suficiente.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colores.textoTenue
             )

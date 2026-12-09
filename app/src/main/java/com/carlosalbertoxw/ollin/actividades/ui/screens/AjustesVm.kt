@@ -18,8 +18,6 @@ class AjustesVm(private val repo: AjustesRepositorio, private val bloqueo: Contr
 
     fun tema(oscuro: Boolean?) = viewModelScope.launch { repo.guardaTema(oscuro) }
     fun colorDinamico(valor: Boolean) = viewModelScope.launch { repo.guardaColorDinamico(valor) }
-    fun metaTrabajo(minutos: Int) = viewModelScope.launch { repo.guardaMetaTrabajo(minutos) }
-    fun metaFisico(minutos: Int) = viewModelScope.launch { repo.guardaMetaFisico(minutos) }
     fun duracionRapida(minutos: Int) = viewModelScope.launch { repo.guardaDuracionRapida(minutos) }
     fun completadasEnHoy(valor: Boolean) =
         viewModelScope.launch { repo.guardaMuestraCompletadas(valor) }

@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Room sobre SQLite cifrado. Tres tablas, versión de esquema **3**, esquemas exportados y versionados en `app/schemas/`.
+Room sobre SQLite cifrado. Cinco tablas, versión de esquema **4**, esquemas exportados y versionados en `app/schemas/`.
 
 Las entidades de Room son también el modelo de dominio: [`Entidades.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/db/Entidades.kt).
 
@@ -14,14 +14,43 @@ El catálogo con el que se clasifica la bitácora. Índice único por `nombre`.
 |---|---|---|
 | `id` | Long | Autogenerado |
 | `nombre` | String | Único |
-| `ambito` | `Ambito` | Decide en qué analítica suma y qué icono lleva |
+| `ambitoId` | Long? | FK a [`ambito`](#ambito) con `SET NULL`. Decide en qué analítica suma y qué icono lleva. Nulo es «sin ámbito» |
 | `colorHex` | String? | `#RRGGBB` |
 | `archivada` | Boolean | Se conserva pero deja de ofrecerse |
 | `orden` | Int | Orden manual en las listas |
 
-El ámbito (`TRABAJO`, `FISICO`, `HABITO`, `PERSONAL`) es el lente con el que se mira un registro: permite que una sola tabla sirva de bitácora de trabajo, monitor de ejercicio y tracker de hábitos sin tres modelos paralelos.
-
 Una instalación nueva arranca con 16 categorías de ejemplo ([`Semilla.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/db/Semilla.kt)), renombrables y borrables sin consecuencias. Una app de registro que abre vacía obliga a inventar la taxonomía antes de poder anotar nada.
+
+### `ambito`
+
+El lente con el que se mira un registro: permite que una sola tabla sirva de bitácora de trabajo, monitor de ejercicio y tracker de hábitos sin tres modelos paralelos. Índice único por `nombre`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | Long | Autogenerado |
+| `nombre` | String | Único |
+| `colorHex` | String? | De la misma paleta que las categorías, que lo heredan si no traen el suyo |
+| `icono` | `IconoAmbito` | Uno de una lista cerrada, guardado por nombre |
+| `metaMinutos` | Int? | Meta del día. Con ella, la pantalla de hoy le pone su tarjeta de avance |
+| `orden` | Int | |
+
+Hasta la versión 3 eran cuatro fijos en el código —`TRABAJO`, `FISICO`, `HABITO`, `PERSONAL`— y solo Trabajo y Actividad física tenían meta, guardada en Ajustes. Ahora se crean, renombran y borran en **Categorías**, tocando el nombre del ámbito sobre sus categorías. Borrar uno no se lleva sus categorías: la llave foránea las deja «sin ámbito». Los cuatro de antes son los que siembra una instalación nueva, con las mismas metas que tenían por omisión.
+
+Los cuatro pigmentos de la paleta (`#3D6DB5`, `#2F9E6E`, `#E9A13B`, `#C4453F`) se pintan con el tono de cada tema —más claros en el oscuro—; los demás colores van tal cual.
+
+### `unidad`
+
+En qué se mide lo que el reloj no ve. Índice único por `nombre`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | Long | Autogenerado |
+| `nombre` | String | Único. «Kilómetros» |
+| `abreviatura` | String | Va junto a la cifra: «5.25 km». Vacía, la cifra va sola |
+| `decimales` | Int | Entre 0 y 2 |
+| `orden` | Int | |
+
+Eran nueve fijas hasta la versión 3; ahora se administran en **Ajustes → Unidades de medida**. Borrar una deja la cifra de sus actividades, sin unidad. La analítica suma cada unidad por su lado.
 
 ### `habito`
 
@@ -46,7 +75,7 @@ La entidad resuelve por sí misma `tocaHoy()`, `ocurrencia()` y `cadencia()` (el
 
 ### `actividad`
 
-El registro. Es la única tabla que crece con el uso diario. Índices en `dia`, `inicio`, `estado`, `categoriaId` y `habitoId`.
+El registro. Es la única tabla que crece con el uso diario. Índices en `dia`, `inicio`, `estado`, `categoriaId`, `habitoId` y `unidadId`.
 
 | Columna | Notas |
 |---|---|
@@ -57,7 +86,7 @@ El registro. Es la única tabla que crece con el uso diario. Índices en `dia`, 
 | `fin` | Nulo mientras corre o si solo está agendada |
 | `dia` | Día **local** de `inicio`. Derivado, nunca se captura |
 | `duracionMinutos` | Minutos de esfuerzo, ya calculados |
-| `cantidad` + `unidad` | Medida opcional que el reloj no ve (km, repeticiones, páginas…) |
+| `cantidad` + `unidadId` | Medida opcional que el reloj no ve (km, repeticiones, páginas…). `unidadId` es FK a [`unidad`](#unidad) con `SET NULL` |
 | `notas`, `creadoEn`, `actualizadoEn` | |
 
 ## Las marcas de tiempo
@@ -84,7 +113,9 @@ Solo puede haber una actividad `EN_CURSO`. Arrancar el cronómetro cierra la ant
 
 [`Proyecciones.kt`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/db/Proyecciones.kt) declara lo que devuelven las consultas con join o agregación. Son de solo lectura: nadie las inserta ni las modifica.
 
-`ActividadDetallada` (actividad + nombre, color y ámbito de su categoría + nombre de su hábito), `TotalCategoria`, `TotalDia`, `TotalAmbito`, `ConteoEstado`, `CumplimientoDia` y `CumplimientoHabito`.
+`ActividadDetallada` (actividad + nombre, color y ámbito de su categoría + nombre de su hábito), `TotalCategoria`, `TotalDia`, `TotalAmbito`, `TotalUnidad`, `ConteoEstado`, `CumplimientoDia` y `CumplimientoHabito`.
+
+Las proyecciones llevan el **id** del ámbito y no sus datos. Los ámbitos y las unidades se observan una sola vez en la raíz de la interfaz y bajan a todas las pantallas por `LocalAmbitos` y `LocalUnidades`: casi cada renglón pinta el ícono y el color del suyo, y pedirlos en cada consulta repetiría el mismo join en todas.
 
 ## Convertidores
 
@@ -98,12 +129,21 @@ La versión y el camino para llegar a ella viven juntos, en [`Migraciones.kt`](.
 
 ```kotlin
 object Migraciones {
-    const val VERSION = 3
-    val TODAS: Array<Migration> = arrayOf(SIN_CAMBIOS_1_2, MODO_DE_CICLO_2_3)
+    const val VERSION = 4
+    val TODAS: Array<Migration> =
+        arrayOf(SIN_CAMBIOS_1_2, MODO_DE_CICLO_2_3, AMBITOS_Y_UNIDADES_3_4)
 }
 ```
 
 `OllinDatabase` declara `version = Migraciones.VERSION` y registra `addMigrations(*Migraciones.TODAS)`. Están en el mismo archivo a propósito: subir un número en un sitio y olvidar el paso que lo acompaña en otro es el error que deja la app sin abrir en el teléfono de alguien, y aquí las dos cosas están a tres líneas de distancia.
+
+### De la 3 a la 4: ámbitos y unidades
+
+Los ámbitos y las unidades dejaron de ser enumeraciones del código. La migración crea las tablas `ambito` y `unidad` con los cuatro ámbitos y las nueve unidades de antes, con ids fijos, y traduce lo guardado: `categoria.ambito = 'FISICO'` pasa a `categoria.ambitoId = 2`, `actividad.unidad = 'KILOMETROS'` a `actividad.unidadId = 1`, y `'NINGUNA'` a nulo. Los nombres van escritos en la migración y no se leen de la semilla: la migración describe la base de la versión 3, y la semilla puede cambiar.
+
+SQLite no sabe cambiar el tipo de una columna, y quitar una con `DROP COLUMN` pide un SQLite que los teléfonos de API 26 no traen. Por eso `categoria` y `actividad` **se reconstruyen**: tabla nueva con la forma de la versión 4, copia traduciendo la columna, se suelta la vieja y la nueva toma su nombre —lo mismo que hacen las migraciones automáticas de Room—. Soltar `categoria` no deja a las actividades sin categoría porque Room corre las migraciones antes de encender las llaves foráneas; al final se comprueba con `PRAGMA foreign_key_check` que ninguna referencia quedó colgando, y si alguna quedara, la migración falla y la base se queda intacta en la versión 3.
+
+Las metas que cambiaste cuando vivían en Ajustes no están en la base, así que no las puede leer la migración: las pasa el arranque, una sola vez, a Trabajo (id 1) y Actividad física (id 2), y después borra las claves viejas.
 
 ### Un número de versión usado está quemado
 
@@ -147,6 +187,7 @@ Dos columnas admiten nulos, y en las dos nulo es una respuesta y no un dato que 
 |---|---|---|
 | [`EsquemaTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/EsquemaTest.kt) | JVM, en cada compilación | Una versión sin migración, una migración que salta versiones, un `N.json` sin versionar |
 | [`MigracionesTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/db/MigracionesTest.kt) | Emulador, al publicar | Que el SQL de cada paso deje la base exactamente como Room la espera |
+| [`MigracionDeAmbitosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/MigracionDeAmbitosTest.kt) | JVM, en cada PR | La migración de la 3 a la 4 con una bitácora real: que cada ámbito y unidad se traduzca, y que reconstruir las tablas no deje actividades ni hábitos sin su categoría |
 
 Son cosas distintas y las dos hacen falta. Una migración puede existir, estar bien encadenada y aun así dejar una columna con el tipo equivocado o sin su índice; `EsquemaTest` no lo vería, porque no ejecuta SQL. Y al revés: `MigracionesTest` necesita un emulador y diez minutos, así que no puede ser lo único que vigile un descuido de contabilidad.
 

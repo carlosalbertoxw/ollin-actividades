@@ -44,8 +44,6 @@ class AjustesRepositorioTest {
 
         assertNull(a.temaOscuro) // sigue al sistema
         assertEquals(false, a.colorDinamico)
-        assertEquals(300, a.metaTrabajoMinutos)
-        assertEquals(30, a.metaFisicoMinutos)
         assertEquals(25, a.duracionRapidaMinutos)
         assertEquals(true, a.muestraCompletadasEnHoy)
         assertEquals(true, a.muestraTutoriales)
@@ -68,19 +66,17 @@ class AjustesRepositorioTest {
     }
 
     /**
-     * Las metas se acotan al escribir: un dia no tiene mas de 1440 minutos, y
-     * una meta imposible dejaria la barra de hoy pegada al cero para siempre.
+     * La duracion rapida se acota al escribir: un registro de cero minutos no
+     * dejaria nada en la barra de hoy. Las metas, que se acotaban igual, ahora
+     * viven en cada ambito.
      */
     @Test
-    fun `las metas no salen del dia`() = runTest {
-        repo.guardaMetaTrabajo(99_999)
-        assertEquals(24 * 60, actuales().metaTrabajoMinutos)
-
-        repo.guardaMetaFisico(-10)
-        assertEquals(0, actuales().metaFisicoMinutos)
-
+    fun `la duracion rapida no sale de lo razonable`() = runTest {
         repo.guardaDuracionRapida(0)
         assertEquals(1, actuales().duracionRapidaMinutos)
+
+        repo.guardaDuracionRapida(99_999)
+        assertEquals(8 * 60, actuales().duracionRapidaMinutos)
     }
 
     /** Registros es la fuente de las demas hojas: no se puede quedar fuera. */

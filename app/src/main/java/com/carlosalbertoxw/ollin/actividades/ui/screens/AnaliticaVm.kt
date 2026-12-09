@@ -7,13 +7,14 @@ import com.carlosalbertoxw.ollin.actividades.data.db.CumplimientoDia
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalAmbito
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalCategoria
 import com.carlosalbertoxw.ollin.actividades.data.db.TotalDia
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
@@ -24,6 +25,9 @@ enum class Ventana(val etiqueta: String, val dias: Long) {
     MES("30 días", 30),
     TRIMESTRE("90 días", 90)
 }
+
+/** Lo medido en una unidad dentro de la ventana. */
+data class MedidaAcumulada(val unidad: Unidad, val total: Double, val registros: Int)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnaliticaVm(private val repo: ActividadesRepositorio) : ViewModel() {
@@ -53,9 +57,20 @@ class AnaliticaVm(private val repo: ActividadesRepositorio) : ViewModel() {
         .flatMapLatest { v -> repo.observaCumplimientoGlobal(desde(v), Tiempo.hoy()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val kilometros: StateFlow<Double> = rango
-        .flatMapLatest { v -> repo.observaSumaDeUnidad(Unidad.KILOMETROS, desde(v), Tiempo.hoy()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+    /**
+     * Lo que se midio en la ventana, una cifra por unidad: los kilometros por
+     * su lado y las paginas por el suyo. Antes solo se sumaban kilometros,
+     * que era la unica unidad que la app conocia de antemano.
+     */
+    val medidas: StateFlow<List<MedidaAcumulada>> = combine(
+        rango.flatMapLatest { v -> repo.observaTotalPorUnidad(desde(v), Tiempo.hoy()) },
+        repo.observaUnidades()
+    ) { totales, unidades ->
+        totales.mapNotNull { total ->
+            unidades.firstOrNull { it.id == total.unidadId }
+                ?.let { MedidaAcumulada(it, total.total, total.conteo) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun eligeVentana(v: Ventana) {
         _ventana.value = v

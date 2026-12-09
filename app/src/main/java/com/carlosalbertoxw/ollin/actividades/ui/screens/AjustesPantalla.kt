@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 fun AjustesPantalla(
     contenedor: Contenedor,
     alAbrirCategorias: () -> Unit,
+    alAbrirUnidades: () -> Unit,
     alAbrirArchivo: () -> Unit,
     alAbrirAcercaDe: () -> Unit,
     alCerrar: () -> Unit
@@ -133,27 +135,13 @@ fun AjustesPantalla(
             HorizontalDivider(color = colores.trazoSuave)
             Spacer(Modifier.height(20.dp))
 
-            Text("Metas del día", style = MaterialTheme.typography.titleMedium)
+            Text("Registro rápido", style = MaterialTheme.typography.titleMedium)
             Text(
-                "La referencia de las barras de la pantalla de hoy. No es una calificación.",
+                "Las metas del día ahora van en cada ámbito: se ponen en Categorías, " +
+                    "tocando el nombre del ámbito.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colores.textoTenue
             )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CampoMinutos(
-                    etiqueta = "Trabajo",
-                    minutos = ajustes.metaTrabajoMinutos,
-                    alCambiar = vm::metaTrabajo,
-                    modifier = Modifier.weight(1f)
-                )
-                CampoMinutos(
-                    etiqueta = "Movimiento",
-                    minutos = ajustes.metaFisicoMinutos,
-                    alCambiar = vm::metaFisico,
-                    modifier = Modifier.weight(1f)
-                )
-            }
             Spacer(Modifier.height(12.dp))
             CampoMinutos(
                 etiqueta = "Duración al marcar sin cronómetro",
@@ -324,14 +312,29 @@ fun AjustesPantalla(
             }
 
             ListItem(
-                headlineContent = { Text("Categorías") },
-                supportingContent = { Text("Renombrar, cambiar de ámbito o archivar") },
+                headlineContent = { Text("Categorías y ámbitos") },
+                supportingContent = {
+                    Text("Tus ámbitos con su meta del día, y las categorías de cada uno")
+                },
                 leadingContent = {
                     Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = alAbrirCategorias)
+            )
+
+            ListItem(
+                headlineContent = { Text("Unidades de medida") },
+                supportingContent = {
+                    Text("En qué se mide lo que el reloj no ve: km, páginas, vasos")
+                },
+                leadingContent = {
+                    Icon(Icons.Filled.Straighten, contentDescription = null)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = alAbrirUnidades)
             )
 
             ListItem(

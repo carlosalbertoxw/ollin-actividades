@@ -1,8 +1,10 @@
 package com.carlosalbertoxw.ollin.actividades.data.excel
 
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
+import com.carlosalbertoxw.ollin.actividades.data.db.Ambito
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.domain.usecase.Rachas
@@ -15,10 +17,20 @@ data class DatosExportacion(
     val habitos: List<Habito>,
     val actividades: List<Actividad>,
     /** El "hoy" con el que se calculan las rachas. Explicito para poder probarlo. */
-    val hoy: LocalDate = Tiempo.hoy()
+    val hoy: LocalDate = Tiempo.hoy(),
+    val ambitos: List<Ambito> = emptyList(),
+    val unidades: List<Unidad> = emptyList(),
+    /** Los renglones de la hoja Configuracion, ya escritos como se leen. */
+    val configuracion: List<Pair<String, String>> = emptyList()
 ) {
     private val categoriaPorId: Map<Long, Categoria> = categorias.associateBy { it.id }
     private val habitoPorId: Map<Long, Habito> = habitos.associateBy { it.id }
+    private val ambitoPorId: Map<Long, Ambito> = ambitos.associateBy { it.id }
+    private val unidadPorId: Map<Long, Unidad> = unidades.associateBy { it.id }
+
+    fun nombreAmbito(id: Long?): String = id?.let { ambitoPorId[it]?.nombre } ?: ""
+
+    fun nombreUnidad(id: Long?): String = id?.let { unidadPorId[it]?.nombre } ?: ""
 
     fun nombreCategoria(id: Long?): String = id?.let { categoriaPorId[it]?.nombre } ?: ""
 
@@ -26,7 +38,7 @@ data class DatosExportacion(
 
     /** El ambito sale de la categoria: la actividad no lo guarda por su cuenta. */
     fun etiquetaAmbito(categoriaId: Long?): String =
-        categoriaId?.let { categoriaPorId[it]?.ambito?.etiqueta } ?: ""
+        nombreAmbito(categoriaId?.let { categoriaPorId[it]?.ambitoId })
 
     val actividadesOrdenadas: List<Actividad> by lazy {
         actividades.sortedWith(compareBy({ it.dia }, { it.inicio }, { it.id }))
