@@ -19,8 +19,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -36,6 +53,8 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +66,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlosalbertoxw.ollin.actividades.data.db.ActividadDetallada
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
+import com.carlosalbertoxw.ollin.actividades.data.db.Ambito
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
+import com.carlosalbertoxw.ollin.actividades.domain.model.IconoAmbito
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.theme.EstiloTiempo
 import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
@@ -58,13 +79,53 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-/** Cada ambito tiene su icono. Se repite en filtros, chips y renglones. */
-fun iconoDe(ambito: Ambito?): ImageVector = when (ambito) {
-    Ambito.TRABAJO -> Icons.Filled.Work
-    Ambito.FISICO -> Icons.AutoMirrored.Filled.DirectionsRun
-    Ambito.HABITO -> Icons.Filled.Repeat
-    Ambito.PERSONAL, null -> Icons.Filled.SelfImprovement
+/**
+ * Los ambitos del usuario, para toda la app. Los pone la raiz, que los
+ * observa una vez; asi cada renglon pinta el icono y el color de su ambito sin
+ * que cada pantalla tenga que pedirlos aparte.
+ */
+val LocalAmbitos = compositionLocalOf<List<Ambito>> { emptyList() }
+
+/** Las unidades de medida, igual que [LocalAmbitos]: las pone la raiz. */
+val LocalUnidades = compositionLocalOf<List<Unidad>> { emptyList() }
+
+/** El ambito con ese id, o nulo si no tiene o ya se borro. */
+@Composable
+@ReadOnlyComposable
+fun ambitoDe(id: Long?): Ambito? = id?.let { buscado ->
+    LocalAmbitos.current.firstOrNull {
+        it.id ==
+            buscado
+    }
 }
+
+/** El dibujo de cada icono que puede llevar un ambito. */
+fun IconoAmbito.vector(): ImageVector = when (this) {
+    IconoAmbito.MALETIN -> Icons.Filled.Work
+    IconoAmbito.CORRER -> Icons.AutoMirrored.Filled.DirectionsRun
+    IconoAmbito.PESAS -> Icons.Filled.FitnessCenter
+    IconoAmbito.REPETIR -> Icons.Filled.Repeat
+    IconoAmbito.MEDITAR -> Icons.Filled.SelfImprovement
+    IconoAmbito.LIBRO -> Icons.AutoMirrored.Filled.MenuBook
+    IconoAmbito.ESCUELA -> Icons.Filled.School
+    IconoAmbito.CODIGO -> Icons.Filled.Code
+    IconoAmbito.PINCEL -> Icons.Filled.Brush
+    IconoAmbito.MUSICA -> Icons.Filled.MusicNote
+    IconoAmbito.CASA -> Icons.Filled.Home
+    IconoAmbito.FAMILIA -> Icons.Filled.FamilyRestroom
+    IconoAmbito.GRUPO -> Icons.Filled.Groups
+    IconoAmbito.CORAZON -> Icons.Filled.Favorite
+    IconoAmbito.MASCOTA -> Icons.Filled.Pets
+    IconoAmbito.COMIDA -> Icons.Filled.Restaurant
+    IconoAmbito.SALUD -> Icons.Filled.LocalHospital
+    IconoAmbito.DINERO -> Icons.Filled.Payments
+    IconoAmbito.VIAJE -> Icons.Filled.Flight
+    IconoAmbito.ESTRELLA -> Icons.Filled.Star
+}
+
+/** Cada ambito tiene su icono. Se repite en filtros, chips y renglones. */
+fun iconoDe(ambito: Ambito?): ImageVector =
+    ambito?.icono?.vector() ?: Icons.AutoMirrored.Filled.Label
 
 /**
  * Duracion con ancho tabular, para que las columnas de la lista alineen.
@@ -322,7 +383,7 @@ fun RenglonActividad(
     val actividad = detalle.actividad
     val colorCategoria = colorDeCategoria(
         detalle.categoriaColor,
-        colores.de(detalle.categoriaAmbito)
+        colores.de(ambitoDe(detalle.categoriaAmbitoId))
     )
     // No recibe reloj: en las listas solo hay pendientes y completadas, y
     // ninguna de las dos tiene un tiempo que avance mientras se mira.
@@ -367,8 +428,12 @@ fun RenglonActividad(
             )
             val medida = actividad.cantidad
             if (medida != null && medida > 0.0) {
+                // Sin unidad —nunca la tuvo o se borro— la cifra va sola, con
+                // sus decimales: no se sabe cuantos tenia, y no se recorta.
+                val unidad = LocalUnidades.current.firstOrNull { it.id == actividad.unidadId }
+                    ?: Unidad(nombre = "", decimales = 2)
                 Text(
-                    actividad.unidad.formatea(medida),
+                    unidad.formatea(medida),
                     style = MaterialTheme.typography.labelSmall,
                     color = colores.textoTenue
                 )

@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +26,8 @@ data class FormularioActividad(
     val hora: LocalTime = LocalTime.now().withSecond(0).withNano(0),
     val duracionTexto: String = "30",
     val cantidadTexto: String = "",
-    val unidad: Unidad = Unidad.NINGUNA,
+    /** Nula es sin medida. */
+    val unidadId: Long? = null,
     val notas: String = "",
     val habitoId: Long? = null,
     val creadoEn: Long = System.currentTimeMillis()
@@ -46,6 +47,9 @@ class CapturaVm(
 
     private val _form = MutableStateFlow(FormularioActividad())
     val form: StateFlow<FormularioActividad> = _form
+
+    val unidades: StateFlow<List<Unidad>> = repo.observaUnidades()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val categorias: StateFlow<List<Categoria>> = repo.observaCategorias()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -71,7 +75,7 @@ class CapturaVm(
                         cantidadTexto = a.cantidad?.let { c ->
                             if (c % 1.0 == 0.0) c.toLong().toString() else c.toString()
                         } ?: "",
-                        unidad = a.unidad,
+                        unidadId = a.unidadId,
                         notas = a.notas.orEmpty(),
                         habitoId = a.habitoId,
                         creadoEn = a.creadoEn
@@ -138,7 +142,7 @@ class CapturaVm(
                         f.duracion
                     },
                     cantidad = f.cantidadTexto.replace(',', '.').toDoubleOrNull(),
-                    unidad = f.unidad,
+                    unidadId = f.unidadId,
                     habitoId = f.habitoId,
                     notas = f.notas.takeIf { it.isNotBlank() },
                     creadoEn = f.creadoEn

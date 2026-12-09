@@ -16,10 +16,9 @@ import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import com.carlosalbertoxw.ollin.actividades.data.excel.ImportadorExcel
 import com.carlosalbertoxw.ollin.actividades.data.excel.OpcionesImportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.XlsxEscritor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,6 +62,8 @@ class ImportadorTest {
             OllinDatabase::class.java
         ).allowMainThreadQueries().build()
         importador = ImportadorExcel(db)
+        // Como en el telefono: los ambitos de fabrica ya estan cuando se importa.
+        runBlocking { AmbitosDePrueba.siembraEn(db) }
     }
 
     @After
@@ -76,7 +77,14 @@ class ImportadorTest {
     ): ByteArray {
         val salida = ByteArrayOutputStream()
         ExportadorExcel(
-            DatosExportacion(categorias, habitos, actividades, hoy),
+            DatosExportacion(
+                categorias,
+                habitos,
+                actividades,
+                hoy,
+                ambitos = AmbitosDePrueba.TODOS,
+                unidades = AmbitosDePrueba.UNIDADES
+            ),
             esquema,
             HojaExportable.PREDETERMINADAS
         ).escribeEn(salida)
@@ -99,7 +107,7 @@ class ImportadorTest {
         categoriaId: Long? = 1,
         habitoId: Long? = null,
         cantidad: Double? = null,
-        unidad: Unidad = Unidad.NINGUNA
+        unidadId: Long? = null
     ): Actividad {
         val inicio = Tiempo.instante(dia.atTime(hora))
         return Actividad(
@@ -112,7 +120,7 @@ class ImportadorTest {
             dia = dia,
             duracionMinutos = minutos,
             cantidad = cantidad,
-            unidad = unidad,
+            unidadId = unidadId,
             habitoId = habitoId
         )
     }
@@ -120,7 +128,7 @@ class ImportadorTest {
     @Test
     fun `la ida y vuelta conserva titulo, dia, minutos, hora y medida`() = runTest {
         val categorias = listOf(
-            Categoria(id = 1, nombre = "Correr", ambito = Ambito.FISICO)
+            Categoria(id = 1, nombre = "Correr", ambitoId = AmbitosDePrueba.FISICO.id)
         )
         val original = completada(
             1,
@@ -129,7 +137,7 @@ class ImportadorTest {
             LocalTime.of(6, 45),
             32,
             cantidad = 5.0,
-            unidad = Unidad.KILOMETROS
+            unidadId = AmbitosDePrueba.KILOMETROS.id
         )
 
         val resultado = importador.importa(
@@ -148,15 +156,70 @@ class ImportadorTest {
         assertEquals(EstadoActividad.COMPLETADO, a.estado)
         assertEquals(LocalTime.of(6, 45), Tiempo.local(a.inicio).toLocalTime())
         assertEquals(5.0, a.cantidad!!, 0.001)
-        assertEquals(Unidad.KILOMETROS, a.unidad)
+        assertEquals(AmbitosDePrueba.KILOMETROS.id, a.unidadId)
         // La categoria del archivo se dio de alta y quedo enlazada.
         assertNotNull(a.categoriaId)
         assertEquals("Correr", db.categoriaDao().porId(a.categoriaId!!)!!.nombre)
     }
 
+    /**
+     * Un libro de antes de la version 4 escribe el ambito y la unidad como se
+     * llamaban cuando eran fijos. Tienen que caer en los que nacieron de ellos.
+     */
+    @Test
+    fun `los nombres de antes caen en el ambito y la unidad que les tocan`() = runTest {
+        val libro = libroCrudo(
+            Hoja(
+                nombre = "Registros",
+                filas = listOf(
+                    listOf(
+                        Celda.Texto("Fecha"),
+                        Celda.Texto("Titulo"),
+                        Celda.Texto("Categoria"),
+                        Celda.Texto("Ambito"),
+                        Celda.Texto("Minutos"),
+                        Celda.Texto("Cantidad"),
+                        Celda.Texto("Unidad")
+                    ),
+                    listOf(
+                        Celda.Fecha(hoy),
+                        Celda.Texto("Trote"),
+                        Celda.Texto("Trote ligero"),
+                        Celda.Texto("FISICO"),
+                        Celda.Numero(30.0),
+                        Celda.Numero(4.5),
+                        Celda.Texto("KILOMETROS")
+                    ),
+                    listOf(
+                        Celda.Fecha(hoy),
+                        Celda.Texto("Natación"),
+                        Celda.Texto("Trote ligero"),
+                        Celda.Vacia,
+                        Celda.Numero(40.0),
+                        Celda.Numero(20.0),
+                        Celda.Texto("brazadas")
+                    )
+                )
+            )
+        )
+
+        val resultado = importador.importa(libro.inputStream())
+
+        val categoria = db.categoriaDao().todas().single { it.nombre == "Trote ligero" }
+        assertEquals(AmbitosDePrueba.FISICO.id, categoria.ambitoId)
+        assertEquals(AmbitosDePrueba.TODOS.size, db.ambitoDao().cuenta())
+        val porTitulo = db.actividadDao().todas().associateBy { it.titulo }
+        assertEquals(AmbitosDePrueba.KILOMETROS.id, porTitulo.getValue("Trote").unidadId)
+        // Una unidad que no existia se da de alta y se avisa.
+        val brazadas = db.unidadDao().todas().single { it.nombre == "brazadas" }
+        assertEquals(brazadas.id, porTitulo.getValue("Natación").unidadId)
+        assertTrue(resultado.diagnosticos.any { it.mensaje.contains("brazadas") })
+    }
+
     @Test
     fun `la categoria nueva hereda el ambito que venia en el archivo`() = runTest {
-        val categorias = listOf(Categoria(id = 1, nombre = "Gimnasio", ambito = Ambito.FISICO))
+        val categorias =
+            listOf(Categoria(id = 1, nombre = "Gimnasio", ambitoId = AmbitosDePrueba.FISICO.id))
         importador.importa(
             libroDe(
                 categorias,
@@ -166,17 +229,21 @@ class ImportadorTest {
         )
 
         val creada = db.categoriaDao().todas().first { it.nombre == "Gimnasio" }
-        assertEquals(Ambito.FISICO, creada.ambito)
+        assertEquals("Actividad física", AmbitosDePrueba.nombreDelAmbito(db, creada))
     }
 
     @Test
     fun `no se duplica una categoria que ya existe aunque cambien acentos y mayusculas`() =
         runTest {
-            db.categoriaDao().inserta(Categoria(nombre = "Reunión", ambito = Ambito.TRABAJO))
+            db.categoriaDao().inserta(
+                Categoria(nombre = "Reunión", ambitoId = AmbitosDePrueba.TRABAJO.id)
+            )
 
             importador.importa(
                 libroDe(
-                    listOf(Categoria(id = 1, nombre = "reunion", ambito = Ambito.TRABAJO)),
+                    listOf(
+                        Categoria(id = 1, nombre = "reunion", ambitoId = AmbitosDePrueba.TRABAJO.id)
+                    ),
                     emptyList(),
                     listOf(completada(1, "Junta semanal", hoy, LocalTime.of(10, 0), 60))
                 ).inputStream()
@@ -188,7 +255,8 @@ class ImportadorTest {
 
     @Test
     fun `el habito del archivo se crea y queda enlazado al registro`() = runTest {
-        val categorias = listOf(Categoria(id = 1, nombre = "Lectura", ambito = Ambito.HABITO))
+        val categorias =
+            listOf(Categoria(id = 1, nombre = "Lectura", ambitoId = AmbitosDePrueba.HABITO.id))
         val habitos = listOf(Habito(id = 7, nombre = "Leer 20 minutos", categoriaId = 1))
 
         importador.importa(
@@ -309,7 +377,8 @@ class ImportadorTest {
 
     @Test
     fun `el esquema compacto tambien se puede reimportar`() = runTest {
-        val categorias = listOf(Categoria(id = 1, nombre = "Enfoque", ambito = Ambito.TRABAJO))
+        val categorias =
+            listOf(Categoria(id = 1, nombre = "Enfoque", ambitoId = AmbitosDePrueba.TRABAJO.id))
         importador.importa(
             libroDe(
                 categorias,
@@ -331,7 +400,9 @@ class ImportadorTest {
     fun `sin crear faltantes la actividad entra pero se queda sin categoria`() = runTest {
         val resultado = importador.importa(
             libroDe(
-                listOf(Categoria(id = 1, nombre = "Inventada", ambito = Ambito.PERSONAL)),
+                listOf(
+                    Categoria(id = 1, nombre = "Inventada", ambitoId = AmbitosDePrueba.PERSONAL.id)
+                ),
                 emptyList(),
                 listOf(completada(1, "Algo", hoy, LocalTime.of(9, 0), 10))
             ).inputStream(),

@@ -5,10 +5,8 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
 import com.carlosalbertoxw.ollin.actividades.data.db.OllinDatabase
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import com.carlosalbertoxw.ollin.actividades.domain.model.normalizaClave
 import java.io.InputStream
 import java.time.LocalDate
@@ -38,6 +36,13 @@ data class ResultadoImportacion(
     /** Que pestañas del libro se aprovecharon, en el orden en que se leyeron. */
     val hojasLeidas: List<String> = emptyList(),
     val sinCategoria: Int = 0,
+    /**
+     * Los renglones de la hoja Configuracion, sin aplicar. Los aplica la
+     * pantalla de Archivo despues de que la base quedo bien: las preferencias
+     * no son parte de la transaccion, y no deben cambiar si la importacion se
+     * cae a medio camino.
+     */
+    val configuracion: Map<String, String> = emptyMap(),
     val diagnosticos: List<Diagnostico> = emptyList()
 ) {
     val huboProblemas: Boolean get() = diagnosticos.any { it.severidad != Severidad.INFO }
@@ -49,13 +54,15 @@ data class ResultadoImportacion(
 /**
  * Lee un libro de Excel y lo vuelca en la bitacora de Ollin.
  *
- * Aprovecha las cuatro pestañas que sabe reconocer, en este orden y solo si
- * vienen en el archivo:
+ * Aprovecha las pestañas que sabe reconocer, en este orden y solo si vienen en
+ * el archivo:
  *
- * 1. **Categorias** — el catalogo con su ambito, color, orden y si esta archivada.
- * 2. **Habitos** — la plantilla de cada habito con su cadencia y su meta.
- * 3. **Diccionarios** — solo para rellenar los nombres que las anteriores no trajeron.
- * 4. **Registros** — la bitacora.
+ * 1. **Ambitos** y **Unidades** — los catalogos que eran fijos hasta la
+ *    version 4 de la base, con su color, icono, meta, abreviatura y decimales.
+ * 2. **Categorias** — el catalogo con su ambito, color, orden y si esta archivada.
+ * 3. **Habitos** — la plantilla de cada habito con su cadencia y su meta.
+ * 4. **Diccionarios** — solo para rellenar los nombres que las anteriores no trajeron.
+ * 5. **Registros** — la bitacora.
  *
  * El orden importa: Registros nombra sus categorias y habitos por texto, asi
  * que solo puede enlazarlos con los que ya existen. Leyendo antes los catalogos,
@@ -73,6 +80,9 @@ class ImportadorExcel(private val db: OllinDatabase) {
     private val categoriaDao = db.categoriaDao()
     private val habitoDao = db.habitoDao()
     private val actividadDao = db.actividadDao()
+
+    /** Se crea por importacion: su indice vive lo que vive una transaccion. */
+    private lateinit var medidas: AmbitosYUnidades
 
     private companion object {
         val SINONIMOS: Map<String, List<String>> = mapOf(
@@ -115,13 +125,15 @@ class ImportadorExcel(private val db: OllinDatabase) {
         val dia: LocalDate,
         val titulo: String,
         val categoria: String?,
-        val ambito: Ambito?,
+        /** Tal como viene: se traduce dentro de la transaccion. */
+        val ambito: String?,
         val estado: EstadoActividad,
         val inicio: LocalTime?,
         val fin: LocalTime?,
         val minutos: Int?,
         val cantidad: Double?,
-        val unidad: Unidad,
+        /** Tal como viene, igual que [ambito]. */
+        val unidad: String?,
         val habito: String?,
         val notas: String?
     )
@@ -141,14 +153,19 @@ class ImportadorExcel(private val db: OllinDatabase) {
         opciones: OpcionesImportacion = OpcionesImportacion()
     ): ResultadoImportacion {
         val libro = XlsxLector.lee(entrada)
-        return db.withTransaction { aplica(libro, opciones) }
+        val resultado = db.withTransaction { aplica(libro, opciones) }
+        return resultado.copy(
+            configuracion = leeConfiguracion(libro)
+        )
     }
 
     private suspend fun aplica(
         libro: LibroLeido,
         opciones: OpcionesImportacion
     ): ResultadoImportacion {
-        val catalogos = ImportadorCatalogos(categoriaDao, habitoDao).aplica(libro, opciones)
+        medidas = AmbitosYUnidades(db.ambitoDao(), db.unidadDao())
+        val catalogos = ImportadorCatalogos(categoriaDao, habitoDao, medidas)
+            .aplica(libro, opciones)
 
         val datos = eligeHojaDeDatos(libro)
         if (datos == null) {
@@ -158,6 +175,7 @@ class ImportadorExcel(private val db: OllinDatabase) {
             // no hay nada con que reemplazarla.
             if (catalogos.hojas.isNotEmpty()) {
                 return catalogos.aResultado(
+                    *medidas.diagnosticos().toTypedArray(),
                     Diagnostico(
                         Severidad.INFO,
                         "El libro no traía hoja de Registros. Solo se actualizaron los " +
@@ -216,13 +234,13 @@ class ImportadorExcel(private val db: OllinDatabase) {
                 dia = dia,
                 titulo = titulo,
                 categoria = renglon.texto("categoria"),
-                ambito = renglon.texto("ambito")?.let(::leeAmbito),
+                ambito = renglon.texto("ambito"),
                 estado = renglon.texto("estado")?.let(::leeEstado) ?: infiereEstado(dia, minutos),
                 inicio = renglon.celda("inicio")?.let(::leeHora),
                 fin = renglon.celda("fin")?.let(::leeHora),
                 minutos = minutos,
                 cantidad = renglon.decimal("cantidad"),
-                unidad = renglon.texto("unidad")?.let(::leeUnidad) ?: Unidad.NINGUNA,
+                unidad = renglon.texto("unidad"),
                 habito = renglon.texto("habito"),
                 notas = renglon.texto("notas")
             )
@@ -247,7 +265,7 @@ class ImportadorExcel(private val db: OllinDatabase) {
                 filasLeidas = filasLeidas,
                 omitidas = omitidas,
                 hojasLeidas = hojas,
-                diagnosticos = diagnosticos + aviso
+                diagnosticos = diagnosticos + medidas.diagnosticos() + aviso
             )
         }
 
@@ -272,14 +290,14 @@ class ImportadorExcel(private val db: OllinDatabase) {
                 continue
             }
             // El ambito sale del primer renglon que la use; si el archivo no lo
-            // trae, personal es el cajon menos comprometido.
-            val ambito = crudas.firstOrNull {
+            // trae, se queda sin ambito en vez de meterla en uno que no es suyo.
+            val ambitoId = crudas.firstOrNull {
                 it.categoria?.normalizaClave() == clave && it.ambito != null
-            }?.ambito ?: Ambito.PERSONAL
+            }?.ambito?.let { medidas.ambitoPara(it, crear = true) }
             val id = categoriaDao.inserta(
-                Categoria(nombre = nombre, ambito = ambito, orden = indiceCategorias.size)
+                Categoria(nombre = nombre, ambitoId = ambitoId, orden = indiceCategorias.size)
             )
-            indiceCategorias[clave] = Categoria(id = id, nombre = nombre, ambito = ambito)
+            indiceCategorias[clave] = Categoria(id = id, nombre = nombre, ambitoId = ambitoId)
             categoriasCreadas += nombre
         }
 
@@ -303,7 +321,15 @@ class ImportadorExcel(private val db: OllinDatabase) {
             habitosCreados += nombre
         }
 
-        // ---- 3. Insertar ------------------------------------------------------
+        // ---- 3. Resolver unidades -------------------------------------------
+        // Una consulta por texto distinto, no por renglon: una bitacora larga
+        // repite "km" miles de veces.
+        val unidadPorTexto = mutableMapOf<String, Long?>()
+        for (texto in crudas.mapNotNull { it.unidad }.distinct()) {
+            unidadPorTexto[texto] = medidas.unidadPara(texto, opciones.creaFaltantes)
+        }
+
+        // ---- 4. Insertar ------------------------------------------------------
         if (opciones.reemplazarTodo) actividadDao.eliminaTodas()
 
         val aInsertar = crudas.map { cruda ->
@@ -314,7 +340,8 @@ class ImportadorExcel(private val db: OllinDatabase) {
                 categoriaId,
                 cruda.habito?.let {
                     indiceHabitos[it.normalizaClave()]?.id
-                }
+                },
+                cruda.unidad?.let(unidadPorTexto::get)
             )
         }
         actividadDao.insertaTodas(aInsertar)
@@ -337,7 +364,7 @@ class ImportadorExcel(private val db: OllinDatabase) {
             habitosActualizados = catalogos.habitosActualizados,
             hojasLeidas = hojas,
             sinCategoria = sinCategoria,
-            diagnosticos = diagnosticos
+            diagnosticos = diagnosticos + medidas.diagnosticos()
         )
     }
 
@@ -353,7 +380,12 @@ class ImportadorExcel(private val db: OllinDatabase) {
      * eran un plan o una medicion a medias, y dejarlos escritos como duracion
      * afirmaria algo que la hoja no dice.
      */
-    private fun construye(cruda: FilaCruda, categoriaId: Long?, habitoId: Long?): Actividad {
+    private fun construye(
+        cruda: FilaCruda,
+        categoriaId: Long?,
+        habitoId: Long?,
+        unidadId: Long?
+    ): Actividad {
         val horaInicio = cruda.inicio ?: HORA_NEUTRA
         val inicio = Tiempo.instante(cruda.dia.atTime(horaInicio))
         val completada = cruda.estado == EstadoActividad.COMPLETADO
@@ -379,7 +411,7 @@ class ImportadorExcel(private val db: OllinDatabase) {
             dia = cruda.dia,
             duracionMinutos = if (completada) minutos.coerceAtLeast(0) else null,
             cantidad = cruda.cantidad,
-            unidad = cruda.unidad,
+            unidadId = unidadId,
             habitoId = habitoId,
             notas = cruda.notas
         ).coherente()
@@ -410,23 +442,6 @@ class ImportadorExcel(private val db: OllinDatabase) {
                 EstadoActividad.EN_CURSO
 
             else -> null
-        }
-    }
-
-    private fun leeAmbito(texto: String): Ambito? {
-        val clave = texto.normalizaClave()
-        return Ambito.entries.firstOrNull {
-            it.name.normalizaClave() == clave || it.etiqueta.normalizaClave() == clave
-        }
-    }
-
-    private fun leeUnidad(texto: String): Unidad? {
-        val clave = texto.normalizaClave()
-        if (clave.isEmpty()) return Unidad.NINGUNA
-        return Unidad.entries.firstOrNull {
-            it.name.normalizaClave() == clave ||
-                it.etiqueta.normalizaClave() == clave ||
-                (it.abreviatura.isNotEmpty() && it.abreviatura.normalizaClave() == clave)
         }
     }
 

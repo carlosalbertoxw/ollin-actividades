@@ -3,10 +3,8 @@ package com.carlosalbertoxw.ollin.actividades.data.excel
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import java.io.OutputStream
 
 /**
@@ -45,6 +43,9 @@ class ExportadorExcel(
             if (HojaExportable.HABITOS in hojasElegidas) add(hojaHabitos())
             add(hojaRegistros())
             if (HojaExportable.CATEGORIAS in hojasElegidas) add(hojaCategorias())
+            if (HojaExportable.AMBITOS in hojasElegidas) add(hojaAmbitos())
+            if (HojaExportable.UNIDADES in hojasElegidas) add(hojaUnidades())
+            if (HojaExportable.CONFIGURACION in hojasElegidas) add(hojaConfiguracion())
             if (HojaExportable.DICCIONARIOS in hojasElegidas) add(hojaDiccionarios())
         }
         XlsxEscritor(hojas).escribeEn(salida)
@@ -94,7 +95,7 @@ class ExportadorExcel(
         a.fin?.let { Celda.Hora(Tiempo.local(it).toLocalTime()) } ?: Celda.Vacia,
         Celda.Numero((a.duracionMinutos ?: 0).toDouble(), Estilo.ENTERO),
         a.cantidad?.let { Celda.Numero(it, Estilo.DECIMAL) } ?: Celda.Vacia,
-        Celda.Texto(if (a.unidad == Unidad.NINGUNA) "" else a.unidad.etiqueta),
+        Celda.Texto(datos.nombreUnidad(a.unidadId)),
         Celda.Texto(datos.nombreHabito(a.habitoId)),
         Celda.Texto(a.notas.orEmpty())
     )
@@ -146,11 +147,11 @@ class ExportadorExcel(
             val colUnidad = Ooxml.letraColumna(esquema.indiceDe("Unidad"))
             lista += ValidacionLista(
                 "${colAmbito}2:$colAmbito$fin",
-                Ooxml.refHoja("Diccionarios", "\$B\$2:\$B\$${Ambito.entries.size + 1}")
+                Ooxml.refHoja("Diccionarios", "\$B\$2:\$B\$${maxOf(datos.ambitos.size, 1) + 1}")
             )
             lista += ValidacionLista(
                 "${colUnidad}2:$colUnidad$fin",
-                Ooxml.refHoja("Diccionarios", "\$D\$2:\$D\$${Unidad.entries.size + 1}")
+                Ooxml.refHoja("Diccionarios", "\$D\$2:\$D\$${maxOf(datos.unidades.size, 1) + 1}")
             )
         }
         return lista
@@ -318,7 +319,7 @@ class ExportadorExcel(
 
         return listOf(
             Celda.Texto(categoria?.nombre ?: "(sin categoria)"),
-            Celda.Texto(categoria?.ambito?.etiqueta ?: ""),
+            Celda.Texto(datos.nombreAmbito(categoria?.ambitoId)),
             Celda.Formula(
                 sumaMinutos(criterio, columna = colCategoria),
                 cache = minutos.toDouble(),
@@ -430,7 +431,7 @@ class ExportadorExcel(
         datos.categorias.forEach { categoria ->
             filas += listOf(
                 Celda.Texto(categoria.nombre),
-                Celda.Texto(categoria.ambito.etiqueta),
+                Celda.Texto(datos.nombreAmbito(categoria.ambitoId)),
                 Celda.Texto(categoria.colorHex.orEmpty()),
                 Celda.Booleano(categoria.archivada),
                 Celda.Numero(categoria.orden.toDouble(), Estilo.ENTERO)
@@ -452,6 +453,88 @@ class ExportadorExcel(
         )
     }
 
+    // ------------------------------------------------------------- Ambitos
+
+    /**
+     * Lo que Diccionarios no alcanza a decir de un ambito: su color, su icono y
+     * su meta. Sin esta hoja, un respaldo devolveria los ambitos con su nombre
+     * y nada mas.
+     */
+    private fun hojaAmbitos(): Hoja {
+        val filas = mutableListOf<List<Celda>>()
+        filas += listOf("Ambito", "Color", "Icono", "Meta (min)", "Orden")
+            .map { Celda.Texto(it, Estilo.ENCABEZADO) }
+
+        datos.ambitos.forEach { ambito ->
+            filas += listOf(
+                Celda.Texto(ambito.nombre),
+                Celda.Texto(ambito.colorHex.orEmpty()),
+                Celda.Texto(ambito.icono.name),
+                ambito.metaMinutos?.let { Celda.Numero(it.toDouble(), Estilo.ENTERO) }
+                    ?: Celda.Vacia,
+                Celda.Numero(ambito.orden.toDouble(), Estilo.ENTERO)
+            )
+        }
+
+        return Hoja(
+            nombre = "Ambitos",
+            filas = filas,
+            anchos = listOf(
+                AnchoColumna(1, 24.0),
+                AnchoColumna(2, 12.0),
+                AnchoColumna(3, 14.0),
+                AnchoColumna(4, 12.0),
+                AnchoColumna(5, 9.0)
+            ),
+            congelarTrasFila = 1
+        )
+    }
+
+    // ------------------------------------------------------------ Unidades
+
+    private fun hojaUnidades(): Hoja {
+        val filas = mutableListOf<List<Celda>>()
+        filas += listOf("Unidad", "Abreviatura", "Decimales", "Orden")
+            .map { Celda.Texto(it, Estilo.ENCABEZADO) }
+
+        datos.unidades.forEach { unidad ->
+            filas += listOf(
+                Celda.Texto(unidad.nombre),
+                Celda.Texto(unidad.abreviatura),
+                Celda.Numero(unidad.decimales.toDouble(), Estilo.ENTERO),
+                Celda.Numero(unidad.orden.toDouble(), Estilo.ENTERO)
+            )
+        }
+
+        return Hoja(
+            nombre = "Unidades",
+            filas = filas,
+            anchos = listOf(
+                AnchoColumna(1, 22.0),
+                AnchoColumna(2, 14.0),
+                AnchoColumna(3, 11.0),
+                AnchoColumna(4, 9.0)
+            ),
+            congelarTrasFila = 1
+        )
+    }
+
+    // -------------------------------------------------------- Configuracion
+
+    private fun hojaConfiguracion(): Hoja {
+        val filas = mutableListOf<List<Celda>>()
+        filas += listOf("Ajuste", "Valor").map { Celda.Texto(it, Estilo.ENCABEZADO) }
+        datos.configuracion.forEach { (ajuste, valor) ->
+            filas += listOf(Celda.Texto(ajuste), Celda.Texto(valor))
+        }
+        return Hoja(
+            nombre = "Configuracion",
+            filas = filas,
+            anchos = listOf(AnchoColumna(1, 40.0), AnchoColumna(2, 40.0)),
+            congelarTrasFila = 1
+        )
+    }
+
     // --------------------------------------------------------- Diccionarios
 
     /**
@@ -462,9 +545,9 @@ class ExportadorExcel(
     private fun hojaDiccionarios(): Hoja {
         val columnas = listOf(
             datos.categorias.map { it.nombre },
-            Ambito.entries.map { it.etiqueta },
+            datos.ambitos.map { it.nombre },
             EstadoActividad.entries.map { it.etiqueta },
-            Unidad.entries.map { it.etiqueta },
+            datos.unidades.map { it.nombre },
             datos.habitos.map { it.nombre }
         )
 

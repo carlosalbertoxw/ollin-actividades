@@ -4,11 +4,13 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
+import com.carlosalbertoxw.ollin.actividades.data.db.Ambito
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
 import com.carlosalbertoxw.ollin.actividades.data.db.OllinDatabase
+import com.carlosalbertoxw.ollin.actividades.data.db.Unidad
+import com.carlosalbertoxw.ollin.actividades.data.prefs.MetasHeredadas
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import kotlinx.coroutines.flow.first
@@ -127,7 +129,7 @@ class RepositorioTest {
     @Test
     fun `marcar un habito deja un registro completado que se puede deshacer`() = runTest {
         val categoriaId = repo.guardaCategoria(
-            Categoria(nombre = "Lectura", ambito = Ambito.HABITO)
+            Categoria(nombre = "Lectura")
         )
         val habitoId = repo.guardaHabito(
             Habito(nombre = "Leer", categoriaId = categoriaId, minutosSugeridos = 20)
@@ -218,7 +220,7 @@ class RepositorioTest {
      */
     @Test
     fun `eliminar una categoria no se lleva sus actividades`() = runTest {
-        val categoriaId = repo.guardaCategoria(Categoria(nombre = "Ocio", ambito = Ambito.PERSONAL))
+        val categoriaId = repo.guardaCategoria(Categoria(nombre = "Ocio"))
         val hoy = Tiempo.hoy()
         repo.guarda(
             Actividad(
@@ -242,8 +244,9 @@ class RepositorioTest {
     @Test
     fun `la analitica solo suma lo completado`() = runTest {
         val hoy = Tiempo.hoy()
+        val trabajo = db.ambitoDao().inserta(Ambito(nombre = "Trabajo"))
         val categoriaId = repo.guardaCategoria(
-            Categoria(nombre = "Enfoque", ambito = Ambito.TRABAJO)
+            Categoria(nombre = "Enfoque", ambitoId = trabajo)
         )
         repo.guarda(
             Actividad(
@@ -268,7 +271,93 @@ class RepositorioTest {
 
         val porAmbito = repo.observaTotalPorAmbito(hoy, hoy).first()
         assertEquals(1, porAmbito.size)
-        assertEquals(Ambito.TRABAJO, porAmbito.first().ambito)
+        assertEquals(trabajo, porAmbito.first().ambitoId)
         assertEquals(50, porAmbito.first().minutos)
+    }
+
+    // ------------------------------------------------- ambitos y unidades
+
+    @Test
+    fun `un ambito con nombre repetido no se guarda y dice cual estorba`() = runTest {
+        db.ambitoDao().inserta(Ambito(nombre = "Música"))
+
+        val choque = repo.guardaAmbito(Ambito(nombre = "musica"))
+
+        assertEquals("Música", choque?.nombre)
+        assertEquals(1, db.ambitoDao().cuenta())
+    }
+
+    @Test
+    fun `borrar un ambito deja sus categorias sin ambito, no las borra`() = runTest {
+        val ambito = db.ambitoDao().inserta(Ambito(nombre = "Estudio"))
+        val categoriaId = repo.guardaCategoria(Categoria(nombre = "Inglés", ambitoId = ambito))
+
+        repo.eliminaAmbito(db.ambitoDao().porId(ambito)!!)
+
+        val categoria = repo.categoria(categoriaId)
+        assertNotNull(categoria)
+        assertNull(categoria!!.ambitoId)
+    }
+
+    @Test
+    fun `borrar una unidad conserva la cifra de sus actividades`() = runTest {
+        val km = db.unidadDao().inserta(Unidad(nombre = "Kilómetros", abreviatura = "km"))
+        val hoy = Tiempo.hoy()
+        repo.guarda(
+            Actividad(
+                titulo = "Correr",
+                estado = EstadoActividad.COMPLETADO,
+                inicio = Tiempo.instante(hoy.atTime(7, 0)),
+                dia = hoy,
+                duracionMinutos = 30,
+                cantidad = 5.0,
+                unidadId = km
+            )
+        )
+        assertEquals(1, repo.cuantasActividadesConUnidad(km))
+
+        repo.eliminaUnidad(db.unidadDao().porId(km)!!)
+
+        val actividad = db.actividadDao().todas().single()
+        assertEquals(5.0, actividad.cantidad!!, 0.0)
+        assertNull(actividad.unidadId)
+    }
+
+    @Test
+    fun `la analitica suma cada unidad por su lado`() = runTest {
+        val km = db.unidadDao().inserta(Unidad(nombre = "Kilómetros", decimales = 2))
+        val paginas = db.unidadDao().inserta(Unidad(nombre = "Páginas"))
+        val hoy = Tiempo.hoy()
+        listOf(km to 5.0, km to 2.5, paginas to 30.0).forEachIndexed { i, (unidad, cifra) ->
+            repo.guarda(
+                Actividad(
+                    titulo = "Registro $i",
+                    estado = EstadoActividad.COMPLETADO,
+                    inicio = Tiempo.instante(hoy.atTime(8 + i, 0)),
+                    dia = hoy,
+                    duracionMinutos = 10,
+                    cantidad = cifra,
+                    unidadId = unidad
+                )
+            )
+        }
+
+        val totales = repo.observaTotalPorUnidad(hoy, hoy).first().associate {
+            it.unidadId to it.total
+        }
+        assertEquals(7.5, totales.getValue(km), 0.0)
+        assertEquals(30.0, totales.getValue(paginas), 0.0)
+    }
+
+    /** Las metas que estaban en Ajustes van a los ambitos que dejo la migracion. */
+    @Test
+    fun `las metas heredadas llegan a Trabajo y Actividad fisica`() = runTest {
+        db.ambitoDao().inserta(Ambito(id = 1, nombre = "Trabajo", metaMinutos = 300))
+        db.ambitoDao().inserta(Ambito(id = 2, nombre = "Actividad física", metaMinutos = 30))
+
+        repo.heredaMetas(MetasHeredadas(trabajoMinutos = 420, fisicoMinutos = 0))
+
+        assertEquals(420, db.ambitoDao().porId(1)!!.metaMinutos)
+        assertNull("Una meta en cero era no tener meta", db.ambitoDao().porId(2)!!.metaMinutos)
     }
 }

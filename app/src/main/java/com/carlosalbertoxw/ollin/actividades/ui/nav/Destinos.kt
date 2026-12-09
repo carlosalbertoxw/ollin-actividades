@@ -24,6 +24,7 @@ object Rutas {
      */
     const val CAPTURA = "captura?id={id}&habito={habito}&dia={dia}"
     const val CATEGORIAS = "categorias"
+    const val UNIDADES = "unidades"
     const val AJUSTES = "ajustes"
     const val ARCHIVO = "archivo"
     const val ACERCA_DE = "acerca"

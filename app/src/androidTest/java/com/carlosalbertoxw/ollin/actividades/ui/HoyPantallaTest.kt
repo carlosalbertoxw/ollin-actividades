@@ -11,7 +11,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.carlosalbertoxw.ollin.actividades.data.db.Actividad
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.screens.HoyPantalla
@@ -107,7 +106,7 @@ class HoyPantallaTest {
     @Test
     fun `marcar_un_habito_abre_la_captura_en_vez_de_registrar`() {
         val id = banco.siembra {
-            val categoria = guardaCategoria(Categoria(nombre = "Lectura", ambito = Ambito.HABITO))
+            val categoria = guardaCategoria(Categoria(nombre = "Lectura"))
             guardaHabito(Habito(nombre = "Leer", categoriaId = categoria, minutosSugeridos = 20))
         }
         monta()
@@ -127,7 +126,7 @@ class HoyPantallaTest {
     @Test
     fun `deshacer_un_habito_pide_confirmacion_antes_de_borrar`() {
         banco.siembra {
-            val categoria = guardaCategoria(Categoria(nombre = "Lectura", ambito = Ambito.HABITO))
+            val categoria = guardaCategoria(Categoria(nombre = "Lectura"))
             val id = guardaHabito(
                 Habito(nombre = "Leer", categoriaId = categoria, minutosSugeridos = 20)
             )

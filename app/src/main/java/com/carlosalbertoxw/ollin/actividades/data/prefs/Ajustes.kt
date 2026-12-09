@@ -15,6 +15,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.carlosalbertoxw.ollin.actividades.data.excel.EsquemaExportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -45,17 +46,15 @@ enum class ModoBloqueo(val etiqueta: String) {
 }
 
 /**
- * Preferencias de apariencia, metas, archivo y bloqueo. Las metas no son un
- * juicio: son la referencia contra la que la pantalla de hoy dibuja su barra, y
- * por eso se pueden mover.
+ * Preferencias de apariencia, archivo y bloqueo.
+ *
+ * Las metas del dia vivieron aqui —una de trabajo y una de movimiento— hasta
+ * que los ambitos pasaron a ser de cada quien. Ahora cada ambito lleva la suya
+ * en la base; ver [AjustesRepositorio.metasHeredadas].
  */
 data class Ajustes(
     val temaOscuro: Boolean? = null, // null = sigue al sistema
     val colorDinamico: Boolean = false,
-    /** Minutos de trabajo que se consideran una jornada completa. */
-    val metaTrabajoMinutos: Int = 300,
-    /** Minutos de movimiento al dia. La OMS sugiere 150 a la semana. */
-    val metaFisicoMinutos: Int = 30,
     /** Duracion que propone el boton rapido al registrar sin cronometro. */
     val duracionRapidaMinutos: Int = 25,
     val muestraCompletadasEnHoy: Boolean = true,
@@ -142,6 +141,9 @@ data class Ajustes(
     val pinFallos: Int = 0
 )
 
+/** Las metas que quedaban en las preferencias, en minutos. Nula la que no se cambio. */
+data class MetasHeredadas(val trabajoMinutos: Int?, val fisicoMinutos: Int?)
+
 class AjustesRepositorio(
     private val contexto: Context,
     /**
@@ -218,8 +220,6 @@ class AjustesRepositorio(
             else -> null
         },
         colorDinamico = p.lee(Claves.DINAMICO) ?: false,
-        metaTrabajoMinutos = p.lee(Claves.META_TRABAJO) ?: 300,
-        metaFisicoMinutos = p.lee(Claves.META_FISICO) ?: 30,
         duracionRapidaMinutos = p.lee(Claves.DURACION_RAPIDA) ?: 25,
         muestraCompletadasEnHoy = p.lee(Claves.COMPLETADAS_HOY) ?: true,
         muestraTutoriales = p.lee(Claves.TUTORIALES) ?: true,
@@ -297,12 +297,34 @@ class AjustesRepositorio(
         contexto.almacen.edit { it[Claves.DINAMICO] = valor }
     }
 
-    suspend fun guardaMetaTrabajo(minutos: Int) {
-        contexto.almacen.edit { it[Claves.META_TRABAJO] = minutos.coerceIn(0, 24 * 60) }
+    /**
+     * Las metas que cambiaste cuando vivian aqui, o null si no cambiaste
+     * ninguna. Solo las lee el arranque, una vez, para pasarlas a los ambitos
+     * Trabajo y Actividad fisica que dejo la migracion de la base; despues se
+     * borran con [olvidaMetasHeredadas].
+     *
+     * Las claves no se reusan nunca: ver docs/modelo-de-datos.md, "Las
+     * preferencias tambien son datos guardados".
+     */
+    suspend fun metasHeredadas(): MetasHeredadas? = leeMetas(contexto.almacen.data.first())
+
+    /**
+     * La lectura de [metasHeredadas], aparte para poder probarla con unas
+     * preferencias escritas a mano. Una clave con el tipo equivocado cuenta
+     * como ausente, igual que en [interpreta].
+     */
+    internal fun leeMetas(p: Preferences): MetasHeredadas? {
+        val mapa = p.asMap()
+        val trabajo = mapa.lee(Claves.META_TRABAJO)
+        val fisico = mapa.lee(Claves.META_FISICO)
+        return if (trabajo == null && fisico == null) null else MetasHeredadas(trabajo, fisico)
     }
 
-    suspend fun guardaMetaFisico(minutos: Int) {
-        contexto.almacen.edit { it[Claves.META_FISICO] = minutos.coerceIn(0, 24 * 60) }
+    suspend fun olvidaMetasHeredadas() {
+        contexto.almacen.edit {
+            it.remove(Claves.META_TRABAJO)
+            it.remove(Claves.META_FISICO)
+        }
     }
 
     suspend fun guardaDuracionRapida(minutos: Int) {

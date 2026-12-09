@@ -25,6 +25,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
+ * El texto del boton sale de las pestañas declaradas y no de un numero escrito
+ * aqui: las de configuracion son obligatorias, y agregar una no debe romper
+ * esta prueba.
+ */
+private val TODAS_LAS_PESTANAS = "  Exportar ${HojaExportable.PREDETERMINADAS.size} pestañas"
+private val PESTANAS_DE_SOLO_DATOS =
+    "  Exportar ${HojaExportable.normaliza(HojaExportable.MINIMA).size} pestañas"
+
+/**
  * Ajustes y Archivo son las dos pantallas cuyo efecto no se ve donde se toca:
  * escriben en preferencias y las leen otras pantallas. Lo que se comprueba aqui
  * es justo esa parte invisible.
@@ -46,6 +55,7 @@ class AjustesYArchivoTest {
                 AjustesPantalla(
                     contenedor = banco.contenedor,
                     alAbrirCategorias = {},
+                    alAbrirUnidades = {},
                     alAbrirArchivo = {},
                     alAbrirAcercaDe = {},
                     alCerrar = {}
@@ -73,16 +83,20 @@ class AjustesYArchivoTest {
         assertEquals(false, ajustesGuardados().temaOscuro)
     }
 
+    /**
+     * Las metas del dia se fueron a cada ambito; aqui queda la duracion del
+     * registro rapido, que se guarda con la misma mecanica.
+     */
     @Test
-    fun `la_meta_de_trabajo_se_guarda_con_lo_que_se_escriba`() {
+    fun `la_duracion_rapida_se_guarda_con_lo_que_se_escriba`() {
         montaAjustes()
-        compose.esperaTexto("Metas del día")
+        compose.esperaTexto("Registro rápido")
 
-        // 300 minutos es la jornada por omision.
-        compose.onNode(campo("Trabajo")).performTextReplacement("420")
+        // 25 minutos es la duracion por omision.
+        compose.onNode(campo("Duración al marcar sin cronómetro")).performTextReplacement("40")
 
-        compose.espera("se guarda la meta") { ajustesGuardados().metaTrabajoMinutos == 420 }
-        assertEquals(420, ajustesGuardados().metaTrabajoMinutos)
+        compose.espera("se guarda la duración") { ajustesGuardados().duracionRapidaMinutos == 40 }
+        assertEquals(40, ajustesGuardados().duracionRapidaMinutos)
     }
 
     /**
@@ -116,7 +130,7 @@ class AjustesYArchivoTest {
         compose.esperaTexto("Exportar", subcadena = true)
 
         compose.onNodeWithText("Todavía no hay actividades que exportar.").assertExists()
-        compose.onNodeWithText("  Exportar 6 pestañas").assertIsNotEnabled()
+        compose.onNodeWithText(TODAS_LAS_PESTANAS).assertIsNotEnabled()
     }
 
     @Test
@@ -135,11 +149,11 @@ class AjustesYArchivoTest {
         }
         montaArchivo()
 
-        compose.esperaTexto("  Exportar 6 pestañas")
-        compose.onNodeWithText("  Exportar 6 pestañas").assertIsEnabled()
+        compose.esperaTexto(TODAS_LAS_PESTANAS)
+        compose.onNodeWithText(TODAS_LAS_PESTANAS).assertIsEnabled()
     }
 
-    /** "Solo datos" deja el libro con lo reimportable: cuatro pestañas. */
+    /** "Solo datos" deja el libro con lo reimportable, configuracion incluida. */
     @Test
     fun `el_preset_de_solo_datos_recorta_las_pestanas_y_se_guarda`() {
         montaArchivo()
@@ -152,6 +166,6 @@ class AjustesYArchivoTest {
                 HojaExportable.MINIMA
         }
         assertEquals(HojaExportable.MINIMA, ajustesGuardados().hojas)
-        compose.esperaTexto("  Exportar 4 pestañas")
+        compose.esperaTexto(PESTANAS_DE_SOLO_DATOS)
     }
 }

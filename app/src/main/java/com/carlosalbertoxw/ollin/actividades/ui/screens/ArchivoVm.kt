@@ -3,13 +3,17 @@ package com.carlosalbertoxw.ollin.actividades.ui.screens
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.carlosalbertoxw.ollin.actividades.data.excel.Diagnostico
 import com.carlosalbertoxw.ollin.actividades.data.excel.EsquemaExportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import com.carlosalbertoxw.ollin.actividades.data.excel.OpcionesImportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.ResultadoImportacion
+import com.carlosalbertoxw.ollin.actividades.data.excel.Severidad
 import com.carlosalbertoxw.ollin.actividades.data.excel.XlsxLector
 import com.carlosalbertoxw.ollin.actividades.data.prefs.Ajustes
 import com.carlosalbertoxw.ollin.actividades.data.prefs.AjustesRepositorio
+import com.carlosalbertoxw.ollin.actividades.data.prefs.ConfiguracionExportable
+import com.carlosalbertoxw.ollin.actividades.data.prefs.aplicaConfiguracion
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,17 +79,48 @@ class ArchivoVm(private val repo: ActividadesRepositorio, private val prefs: Aju
                     )
                 )
             }.fold(
-                onSuccess = { _estado.value = EstadoArchivo.Importado(it) },
+                onSuccess = { importado ->
+                    // La configuracion va despues de la base y fuera de su
+                    // transaccion: solo se aplica si los datos ya entraron bien.
+                    _estado.value = EstadoArchivo.Importado(conConfiguracion(importado))
+                },
                 onFailure = { _estado.value = EstadoArchivo.Fallo(explica(it, "importar")) }
             )
         }
+    }
+
+    /**
+     * Aplica la hoja Configuracion y lo cuenta en el resultado. Si algo falla
+     * al escribir las preferencias, la importacion de datos ya quedo hecha y
+     * se dice, en vez de darla entera por fallida.
+     */
+    private suspend fun conConfiguracion(resultado: ResultadoImportacion): ResultadoImportacion {
+        if (resultado.configuracion.isEmpty()) return resultado
+        val aplicados = runCatching { prefs.aplicaConfiguracion(resultado.configuracion) }
+            .getOrElse {
+                return resultado.copy(
+                    diagnosticos = resultado.diagnosticos + Diagnostico(
+                        Severidad.AVISO,
+                        "No se pudo aplicar la hoja Configuración. Tus ajustes quedaron como estaban."
+                    )
+                )
+            }
+        if (aplicados.isEmpty()) return resultado
+        return resultado.copy(
+            diagnosticos = resultado.diagnosticos + Diagnostico(
+                Severidad.INFO,
+                "Se aplicaron ${aplicados.size} ajustes de la hoja Configuración."
+            )
+        )
     }
 
     fun exporta(uri: Uri) {
         _estado.value = EstadoArchivo.Trabajando("Generando el libro…")
         viewModelScope.launch {
             val a = ajustes.value
-            runCatching { repo.exporta(uri, a.esquema, a.hojas) }.fold(
+            runCatching {
+                repo.exporta(uri, a.esquema, a.hojas, ConfiguracionExportable.filas(a))
+            }.fold(
                 onSuccess = {
                     // El plazo del recordatorio de respaldo cuenta desde aqui.
                     // Se marca al terminar bien y no al empezar: un libro que

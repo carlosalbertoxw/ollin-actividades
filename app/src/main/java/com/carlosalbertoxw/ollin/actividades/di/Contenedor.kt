@@ -52,7 +52,9 @@ class Contenedor(
 
     val avisoDeRespaldo: AvisoDeRespaldo by lazy { AvisoDeRespaldo() }
 
-    val sembrador: Sembrador by lazy { Sembrador(baseDeDatos.categoriaDao()) }
+    val sembrador: Sembrador by lazy {
+        Sembrador(baseDeDatos.categoriaDao(), baseDeDatos.ambitoDao(), baseDeDatos.unidadDao())
+    }
 
     val actualizaciones: ComprobadorActualizaciones by lazy {
         ComprobadorActualizaciones(

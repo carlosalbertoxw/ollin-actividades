@@ -1,11 +1,10 @@
 package com.carlosalbertoxw.ollin.actividades.data.db
 
 import androidx.room.TypeConverter
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Frecuencia
+import com.carlosalbertoxw.ollin.actividades.domain.model.IconoAmbito
 import com.carlosalbertoxw.ollin.actividades.domain.model.ModoCiclo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -38,13 +37,9 @@ class Convertidores {
 
     @TypeConverter fun textoAEstado(v: String?): EstadoActividad? = v?.let(EstadoActividad::valueOf)
 
-    @TypeConverter fun ambitoATexto(v: Ambito?): String? = v?.name
+    @TypeConverter fun iconoATexto(v: IconoAmbito?): String? = v?.name
 
-    @TypeConverter fun textoAAmbito(v: String?): Ambito? = v?.let(Ambito::valueOf)
-
-    @TypeConverter fun unidadATexto(v: Unidad?): String? = v?.name
-
-    @TypeConverter fun textoAUnidad(v: String?): Unidad? = v?.let(Unidad::valueOf)
+    @TypeConverter fun textoAIcono(v: String?): IconoAmbito? = v?.let(IconoAmbito::desdeNombre)
 
     @TypeConverter fun frecuenciaATexto(v: Frecuencia?): String? = v?.name
 

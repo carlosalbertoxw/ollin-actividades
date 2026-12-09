@@ -77,7 +77,9 @@ enum class Tutorial(val clave: String, val titulo: String, val texto: String) {
         "categorias",
         "Cómo se agrupa tu tiempo",
         "Cada categoría pertenece a un ámbito, y el ámbito es lo que suma en las " +
-            "metas de la pantalla de hoy. Archiva las que no uses: no pierdes su historial."
+            "metas de la pantalla de hoy. Toca el nombre de un ámbito para cambiarle el " +
+            "color, el ícono o la meta. Archiva las categorías que no uses: no pierdes su " +
+            "historial."
     )
 }
 

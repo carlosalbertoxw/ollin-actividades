@@ -19,6 +19,10 @@ Los enlaces van con dirección completa: el mismo texto se lee en GitHub, en el 
 ### Añadido
 
 - **Ollin Actividades se puede compilar para Google Play.** La copia de Play no busca versiones nuevas —ahí avisa y actualiza la tienda— y ni siquiera tiene permiso de internet. La del sitio no cambia. Ver [Google Play](https://github.com/carlosalbertoxw/ollin-actividades/blob/main/docs/publicacion.md#google-play).
+- **Tus propios ámbitos.** Trabajo, Actividad física, Hábito y Personal eran fijos; ahora son tuyos. En Categorías, tocando el nombre de un ámbito, se renombra, se le cambia el color y el ícono, o se borra —sus categorías quedan sin ámbito, ningún registro se pierde—, y con **Nuevo ámbito** se crean los que falten. Los cuatro de siempre siguen ahí. Ver [ámbitos](https://github.com/carlosalbertoxw/ollin-actividades/blob/main/docs/modelo-de-datos.md#ambito).
+- **Una meta del día para cada ámbito.** Solo Trabajo y Movimiento tenían meta, y vivía en Ajustes. Ahora cualquier ámbito puede tener la suya, y la pantalla de hoy pone una tarjeta de avance por cada ámbito con meta. Las que ya tenías pasan solas a Trabajo y Actividad física.
+- **Tus propias unidades de medida.** Las nueve de siempre se pueden renombrar, cambiar de abreviatura o de decimales, y se crean las que falten —brazadas, libros, litros— en **Ajustes → Unidades de medida**. La analítica ya no suma solo kilómetros: muestra lo acumulado en cada unidad que usaste.
+- **El respaldo lleva toda tu configuración.** El `.xlsx` trae siempre tres pestañas más: **Ambitos** y **Unidades**, con todo lo que tienen, y **Configuracion** —tema, recordatorios, registro rápido, respaldo y exportación—. Al importarlo vuelven: lo que ya tenías con el mismo nombre se actualiza y lo que falta se agrega. El candado y el PIN nunca viajan: el libro sale sin cifrar. Los libros de antes siguen entrando: sus ámbitos y unidades caen en los que nacieron de ellos.
 
 ### Cambiado
 

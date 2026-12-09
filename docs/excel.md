@@ -17,9 +17,12 @@ Se eligen desde la pantalla de Archivo ([`HojaExportable`](../app/src/main/java/
 | **Por categoría** | Tiempo por categoría y qué tajada del total representa |
 | **Hábitos** | Cadencia, racha actual y mejor racha |
 | **Categorías** | El catálogo con su ámbito y color, para reordenarlo fuera del teléfono |
+| **Ámbitos** | Tus ámbitos con su color, su ícono y su meta del día. Obligatoria |
+| **Unidades** | Tus unidades de medida con su abreviatura y sus decimales. Obligatoria |
+| **Configuracion** | Tus ajustes: tema, recordatorios, registro rápido, respaldo y exportación. Nunca el candado. Obligatoria |
 | **Diccionarios** | Listas de categorías, ámbitos, estados, unidades y hábitos; alimentan los desplegables de Registros |
 
-El preajuste "solo datos" (`HojaExportable.MINIMA`) deja Registros, Categorías, Hábitos y Diccionarios: lo que se puede volver a importar.
+Ámbitos, Unidades y Configuracion van siempre, como Registros: son pocas líneas, y un respaldo sin ellas devolvería la bitácora pero no la forma en que la tenías acomodada. El preajuste "solo datos" (`HojaExportable.MINIMA`) deja Registros, Categorías, Hábitos y Diccionarios, más esas tres: lo que se puede volver a importar.
 
 Las pestañas salen en orden de lectura natural: primero el resumen, luego el detalle y los catálogos al final.
 
@@ -79,16 +82,21 @@ Esto importa sobre todo con «Reemplazar todo», que es el valor por omisión: l
 
 ### Qué pestañas se leen
 
-Las cuatro que Ollin sabe reconocer, **cada una si viene en el archivo** y en este orden:
+Las que Ollin sabe reconocer, **cada una si viene en el archivo** y en este orden:
 
 | Pestaña | Qué entra | Qué se ignora |
 |---|---|---|
+| **Ambitos** | Nombre, color, ícono, meta del día y orden. Con la columna de meta presente, una celda vacía quita la meta | — |
+| **Unidades** | Nombre, abreviatura, decimales y orden | — |
+| **Configuracion** | Tus ajustes; ver [la hoja Configuracion](#la-hoja-configuracion) | El candado |
 | **Categorias** | Nombre, ámbito, color, si está archivada y orden | — |
 | **Habitos** | Nombre, categoría, cadencia, **cuenta desde**, **si se hace tarde**, **recordatorio**, meta diaria, minutos sugeridos, activo y notas | Cumplimientos, racha actual, mejor racha y unidad de racha |
-| **Diccionarios** | Las columnas *Categorias* y *Habitos*, solo para dar de alta lo que falte | Ámbitos, estados y unidades: son enumeraciones fijas de la app |
+| **Diccionarios** | Las columnas *Categorias*, *Habitos*, *Ambitos* y *Unidades*, solo para dar de alta lo que falte | Estados: son una enumeración fija de la app |
 | **Registros** | La bitácora | — |
 
-El orden no es casual. `Registros` nombra sus categorías y hábitos por texto y solo puede enlazarlos con los que ya existen; leyendo antes los catálogos, un registro cae en la categoría con su color y su ámbito de verdad en lugar de en una recién inventada como `PERSONAL`. `Diccionarios` va al final y solo rellena: sus columnas son nombres sueltos, sin ámbito ni cadencia, así que cualquier otra hoja sabe más.
+El orden no es casual. `Registros` nombra sus categorías y hábitos por texto y solo puede enlazarlos con los que ya existen; leyendo antes los catálogos, un registro cae en la categoría con su color y su ámbito de verdad en lugar de en una recién inventada sin ámbito. Ámbitos y Unidades van primero porque las categorías apuntan a los primeros y los registros a las dos.
+
+Los ámbitos y las unidades se resuelven **por nombre**, sin importar acentos ni mayúsculas; una unidad, también por su abreviatura. Los libros de antes de la versión 4 de la base los escriben como cuando eran fijos —`FISICO`, `KILOMETROS`, `Sin medida`— y caen en los que nacieron de esos valores. Si un libro nombra un ámbito o una unidad que no existe y está encendido **Crear faltantes**, se da de alta y el resultado lo dice. `Diccionarios` va al final y solo rellena: sus columnas son nombres sueltos, sin ámbito ni cadencia, así que cualquier otra hoja sabe más.
 
 Las pestañas se buscan **por nombre**, sin acentos ni mayúsculas —`Categorías` y `categorias` son la misma—. La de `Registros` es la excepción: si no está, se usa la primera hoja que traiga al menos una columna de **fecha** y otra de **título**, para admitir libros que no salieron de aquí.
 
@@ -143,6 +151,12 @@ También se aceptan el nombre crudo de la `Frecuencia` y su etiqueta, para un ar
 
 Un detalle asumido: `CADA_DIAS` con intervalo 1 y `DIAS_ELEGIDOS` con los siete días marcados se escriben ambos como "Todos los dias" y vuelven como `DIARIA`. Se comportan igual y es la que la pantalla enseña más limpia.
 
+### La hoja Configuracion
+
+Lleva tus ajustes como renglones `Ajuste | Valor`, escritos como se leen en pantalla —«Oscuro», «Sí», «25»— para que se entiendan sin manual. Al importar se aplican **después** de que la base quedó bien y fuera de su transacción: si la importación se cae a medio camino, tus ajustes no cambian. Un renglón que no se reconoce, o cuyo valor no se entiende, se salta y lo demás se aplica igual; el resultado dice cuántos se aplicaron.
+
+**Nunca viaja el candado**: ni el modo de bloqueo, ni la huella del PIN, ni su sal, ni los intentos fallidos. El libro sale sin cifrar, y un candado que se restaurara desde una hoja de cálculo se podría quitar editándola; se pone a mano en cada teléfono. Tampoco viaja lo que es estado y no elección: cuándo se respaldó, qué versión se avisó, el último archivo abierto.
+
 ### Reconocimiento de columnas
 
 Los encabezados se comparan sin acentos ni mayúsculas y con sinónimos:
@@ -175,7 +189,7 @@ Lo que no venga se completa con una regla explícita en vez de rechazarse: una i
 ### Opciones
 
 - **Reemplazar** (por omisión) vacía la bitácora antes de importar; si se apaga, agrega.
-- **Crear faltantes** (por omisión) da de alta las categorías y hábitos que el archivo mencione y no existan. El ámbito de una categoría nueva sale del primer renglón que la use, o `PERSONAL` si el archivo no lo trae.
+- **Crear faltantes** (por omisión) da de alta las categorías y hábitos que el archivo mencione y no existan. El ámbito de una categoría nueva sale del primer renglón que la use; si el archivo no lo trae, se queda sin ámbito en vez de caer en uno que no es suyo.
 
 ### Resultado
 

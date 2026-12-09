@@ -123,6 +123,40 @@ class MigracionesTest {
         }
     }
 
+    /**
+     * La 4 reconstruye `categoria` y `actividad` para cambiar el ambito y la
+     * unidad fijos por referencias a sus tablas. Lo que mas importa: que
+     * soltar la tabla vieja no deje a las actividades sin su categoria. Tiene
+     * su gemela en la JVM, `MigracionDeAmbitosTest`, que corre en cada PR.
+     */
+    @Test
+    fun laMigracionDe3A4TraduceAmbitosYUnidadesSinPerderNada() {
+        ayudante.createDatabase(NOMBRE, 3).use { base ->
+            base.execSQL(
+                "INSERT INTO categoria (id, nombre, ambito, archivada, orden) " +
+                    "VALUES (1, 'Correr', 'FISICO', 0, 0)"
+            )
+            base.execSQL(
+                "INSERT INTO actividad (titulo, categoriaId, estado, inicio, dia, " +
+                    "duracionMinutos, cantidad, unidad, creadoEn, actualizadoEn) VALUES " +
+                    "('Correr 5 km', 1, 'COMPLETADO', 0, 20000, 32, 5.0, 'KILOMETROS', 0, 0)"
+            )
+        }
+
+        ayudante.runMigrationsAndValidate(NOMBRE, 4, true, *Migraciones.TODAS).use { base ->
+            base.query("SELECT ambitoId FROM categoria WHERE id = 1").use { fila ->
+                assertTrue(fila.moveToFirst())
+                assertEquals("FISICO es Actividad fisica, id 2", 2L, fila.getLong(0))
+            }
+            base.query("SELECT categoriaId, unidadId, cantidad FROM actividad").use { fila ->
+                assertTrue("La actividad no sobrevivio a la migracion", fila.moveToFirst())
+                assertEquals("No se pierde la categoria", 1L, fila.getLong(0))
+                assertEquals("KILOMETROS es la unidad 1", 1L, fila.getLong(1))
+                assertEquals(5.0, fila.getDouble(2), 0.0)
+            }
+        }
+    }
+
     private companion object {
         /** Un nombre de prueba: la base de verdad no se toca. */
         const val NOMBRE = "migraciones_en_prueba.db"

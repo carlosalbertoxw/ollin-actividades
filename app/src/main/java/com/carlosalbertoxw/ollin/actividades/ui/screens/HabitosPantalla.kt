@@ -47,7 +47,6 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
 import com.carlosalbertoxw.ollin.actividades.data.repo.HabitoConAvance
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.components.AyudaDePantalla
 import com.carlosalbertoxw.ollin.actividades.ui.components.DialogoDeshacerHabito
@@ -55,6 +54,7 @@ import com.carlosalbertoxw.ollin.actividades.ui.components.EstadoVacio
 import com.carlosalbertoxw.ollin.actividades.ui.components.Punto
 import com.carlosalbertoxw.ollin.actividades.ui.components.SeccionTitulo
 import com.carlosalbertoxw.ollin.actividades.ui.components.Tutorial
+import com.carlosalbertoxw.ollin.actividades.ui.components.ambitoDe
 import com.carlosalbertoxw.ollin.actividades.ui.components.iconoDe
 import com.carlosalbertoxw.ollin.actividades.ui.recuerdaPidePermisoDeAvisos
 import com.carlosalbertoxw.ollin.actividades.ui.recuerdaVm
@@ -230,7 +230,10 @@ private fun TarjetaHabito(
 ) {
     val colores = LocalColoresOllin.current
     val color =
-        colorDeCategoria(categoria?.colorHex, colores.de(categoria?.ambito ?: Ambito.HABITO))
+        colorDeCategoria(
+            categoria?.colorHex,
+            ambitoDe(categoria?.ambitoId)?.let(colores::de) ?: colores.habito
+        )
     val cumplido = avance.cumplidoHoy
     val pausado = !avance.habito.activo
     // La llama solo arde si la racha sigue corriendo. En pausa no avanza, y
@@ -337,7 +340,7 @@ private fun EtiquetaCategoria(categoria: Categoria?, color: Color) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            iconoDe(categoria?.ambito),
+            iconoDe(ambitoDe(categoria?.ambitoId)),
             contentDescription = null,
             tint = tinte,
             modifier = Modifier.size(14.dp)

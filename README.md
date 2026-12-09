@@ -66,10 +66,11 @@ Lo que se aprende manteniendo una se aplica a la otra.
 | **Si lo haces tarde, tú decides** | Un hábito periódico puede contar por fechas fijas —la renta del día 1 sigue siendo el 1— o desde el último cumplimiento —cambiar el filtro cada quince días vuelve a contar quince desde que lo cambiaste—. Y lo que tocó y no se hizo se queda a la vista con su fecha, en vez de desaparecer hasta la siguiente vuelta: se anuncia como vencido y sube al principio de la lista, con lo que lleva más esperando arriba. Lo que hoy no toca dice cuándo vuelve a tocar, que es lo único que uno quiere saber de algo trimestral. |
 | **Rachas que no castigan de más** | El día en curso es de cortesía: un hábito sin marcar a las nueve de la mañana está pendiente, no fallado. Los días que no toca se saltan sin penalizar, así que uno de lunes a viernes sobrevive al fin de semana. En los periódicos la racha cuenta repeticiones, y marcar con un día de retraso no la rompe. |
 | **Marcar abre la captura** | La paloma no escribe a ciegas: abre el formulario ya lleno desde la plantilla del hábito, para corregir la duración real o la hora antes de que entre en la analítica. Guardar sin tocar nada deja exactamente el mismo registro. |
-| **Analítica sobre lo completado** | Minutos por día, por categoría y por ámbito en ventanas de 7, 30 o 90 días. Lo pendiente no infla ninguna cifra: solo suma lo que cerraste. |
+| **Tus ámbitos, tus metas, tus unidades** | Los ámbitos —Trabajo, Actividad física, Hábito, Personal— son un punto de partida: en Categorías se renombran, se les cambia el color y el ícono, se crean nuevos y cada uno puede llevar su meta del día, que la pantalla de hoy dibuja como barra de avance. Las unidades de medida se crean en Ajustes: brazadas, libros, litros, lo que midas. |
+| **Analítica sobre lo completado** | Minutos por día, por categoría y por ámbito en ventanas de 7, 30 o 90 días, y lo acumulado en cada unidad de medida. Lo pendiente no infla ninguna cifra: solo suma lo que cerraste. |
 | **Recordatorios de lo que falta** | Un aviso por cada hábito que toque y todavía no hayas cumplido, a la hora que le pongas, y por cada tarea pendiente a su hora de inicio. Se calculan al vuelo y se arma una sola alarma, la del más próximo: una tabla de avisos habría que invalidarla en seis sitios y el primero que se olvidara dejaría fantasmas. |
 | **Bajo llave si quieres** | Con la credencial del teléfono —patrón, PIN, huella— o con un PIN propio de Ollin, con espera creciente ante los intentos fallidos y `FLAG_SECURE` mientras hay candado puesto. |
-| **Importar y exportar .xlsx** | Tu respaldo es un libro de Excel que tú decides dónde guardar. Y como es el único que hay —la base va cifrada con una llave que no se restaura en otro teléfono—, Ollin te lo recuerda cada semana si no has exportado —con una notificación y con un aviso arriba de Hoy cada vez que la abres, hasta que exportes—, y otra vez cuando encuentra una versión nueva, que es justo antes de instalar algo encima. El libro no va cifrado: tiene que abrirse en Excel. |
+| **Importar y exportar .xlsx** | Tu respaldo es un libro de Excel que tú decides dónde guardar. Y como es el único que hay —la base va cifrada con una llave que no se restaura en otro teléfono—, Ollin te lo recuerda cada semana si no has exportado —con una notificación y con un aviso arriba de Hoy cada vez que la abres, hasta que exportes—, y otra vez cuando encuentra una versión nueva, que es justo antes de instalar algo encima. El libro no va cifrado: tiene que abrirse en Excel. Lleva también tus ámbitos, tus unidades y tus ajustes, que vuelven al importarlo; el candado no viaja nunca. |
 
 Los instantes se guardan en **UTC** y el día local **aparte**, en su propia columna. Un
 instante es un punto en la línea del tiempo y no debe moverse al viajar; "cuánto trabajé
@@ -155,10 +156,10 @@ Decisiones que no son las de default, y por qué:
 - **La alarma exacta no se da por concedida.** Desde Android 12 se autoriza a mano; sin
   ella el aviso sale aproximado en vez de no salir. Uno con minutos de retraso sigue
   sirviendo, uno que no llega no.
-- **`androidx.fragment` declarado a mano.** `biometric:1.1.0` arrastra `fragment:1.2.5`,
-  anterior a la API de ActivityResult: su `FragmentActivity` rechaza los request codes de
-  más de 16 bits que genera `activity:1.10.1`, y **cualquier** selector de archivos revienta
-  al abrirse. Quitar esa línea de `libs.versions.toml` vuelve a romper importar y exportar.
+- **`androidx.fragment` declarado a mano.** Nació porque `biometric:1.1.0` arrastraba
+  `fragment:1.2.5`, anterior a la API de ActivityResult, y **cualquier** selector de archivos
+  reventaba al abrirse. `biometric:1.4.0` ya pide la 1.6.2, que no tiene ese problema, pero
+  sin esa línea de `libs.versions.toml` `fragment` bajaría desde la 1.9.1 con la que se prueba.
 
 ---
 

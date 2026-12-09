@@ -51,6 +51,7 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.components.BarraAvance
 import com.carlosalbertoxw.ollin.actividades.ui.components.Punto
+import com.carlosalbertoxw.ollin.actividades.ui.components.ambitoDe
 import com.carlosalbertoxw.ollin.actividades.ui.components.iconoDe
 import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
 import com.carlosalbertoxw.ollin.actividades.ui.theme.colorDeCategoria
@@ -92,7 +93,7 @@ internal fun TarjetaCronometro(
                     Punto(
                         colorDeCategoria(
                             enCurso.categoriaColor,
-                            colores.de(enCurso.categoriaAmbito)
+                            colores.de(ambitoDe(enCurso.categoriaAmbitoId))
                         ),
                         10
                     )
@@ -140,7 +141,7 @@ internal fun TarjetaCronometro(
                             label = { Text(categoria.nombre) },
                             leadingIcon = {
                                 Icon(
-                                    iconoDe(categoria.ambito),
+                                    iconoDe(ambitoDe(categoria.ambitoId)),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )

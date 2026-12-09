@@ -10,7 +10,6 @@ import com.carlosalbertoxw.ollin.actividades.data.prefs.AjustesRepositorio
 import com.carlosalbertoxw.ollin.actividades.data.recordatorios.AvisoDeRespaldo
 import com.carlosalbertoxw.ollin.actividades.data.repo.ActividadesRepositorio
 import com.carlosalbertoxw.ollin.actividades.data.repo.HabitoConAvance
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -126,10 +125,10 @@ class HoyVm(
 
     fun descartaAvisoRespaldo() = avisoDeRespaldo.descarta()
 
-    /** Minutos completados hoy por ambito. Es el resumen de la jornada. */
-    val minutosPorAmbito: StateFlow<Map<Ambito?, Int>> = dia
+    /** Minutos completados hoy por id de ambito. Es el resumen de la jornada. */
+    val minutosPorAmbito: StateFlow<Map<Long?, Int>> = dia
         .flatMapLatest { repo.observaTotalPorAmbito(it, it) }
-        .map { totales -> totales.associate { it.ambito to it.minutos } }
+        .map { totales -> totales.associate { it.ambitoId to it.minutos } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _categoriaRapida = MutableStateFlow<Long?>(null)

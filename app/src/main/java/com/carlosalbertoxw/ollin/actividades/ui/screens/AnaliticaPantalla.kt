@@ -26,10 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import com.carlosalbertoxw.ollin.actividades.ui.components.AyudaDePantalla
 import com.carlosalbertoxw.ollin.actividades.ui.components.BarraAvance
 import com.carlosalbertoxw.ollin.actividades.ui.components.BarrasDias
@@ -38,6 +36,7 @@ import com.carlosalbertoxw.ollin.actividades.ui.components.Punto
 import com.carlosalbertoxw.ollin.actividades.ui.components.SeccionTitulo
 import com.carlosalbertoxw.ollin.actividades.ui.components.TarjetaValor
 import com.carlosalbertoxw.ollin.actividades.ui.components.Tutorial
+import com.carlosalbertoxw.ollin.actividades.ui.components.ambitoDe
 import com.carlosalbertoxw.ollin.actividades.ui.recuerdaVm
 import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
 import com.carlosalbertoxw.ollin.actividades.ui.theme.colorDeCategoria
@@ -52,7 +51,7 @@ fun AnaliticaPantalla(contenedor: Contenedor) {
     val porAmbito by vm.porAmbito.collectAsStateWithLifecycle()
     val porEstado by vm.porEstado.collectAsStateWithLifecycle()
     val habitos by vm.habitos.collectAsStateWithLifecycle()
-    val kilometros by vm.kilometros.collectAsStateWithLifecycle()
+    val medidas by vm.medidas.collectAsStateWithLifecycle()
     val colores = LocalColoresOllin.current
 
     val hoy = Tiempo.hoy()
@@ -161,11 +160,12 @@ fun AnaliticaPantalla(contenedor: Contenedor) {
                     ) {
                         val mayor = porAmbito.maxOf { it.minutos }.coerceAtLeast(1)
                         porAmbito.forEach { total ->
+                            val ambito = ambitoDe(total.ambitoId)
                             RenglonProporcion(
-                                nombre = total.ambito?.etiqueta ?: "Sin categoría",
+                                nombre = ambito?.nombre ?: "Sin ámbito",
                                 minutos = total.minutos,
                                 proporcion = total.minutos.toDouble() / mayor,
-                                color = colores.de(total.ambito),
+                                color = colores.de(ambito),
                                 nota = registros(total.conteo)
                             )
                         }
@@ -194,7 +194,10 @@ fun AnaliticaPantalla(contenedor: Contenedor) {
                                 nombre = total.nombre ?: "Sin categoría",
                                 minutos = total.minutos,
                                 proporcion = total.minutos.toDouble() / mayor,
-                                color = colorDeCategoria(total.colorHex, colores.de(total.ambito)),
+                                color = colorDeCategoria(
+                                    total.colorHex,
+                                    colores.de(ambitoDe(total.ambitoId))
+                                ),
                                 nota = registros(total.conteo)
                             )
                         }
@@ -222,15 +225,21 @@ fun AnaliticaPantalla(contenedor: Contenedor) {
             }
         }
 
-        if (kilometros > 0.0) {
-            item {
-                TarjetaValor(
-                    etiqueta = "Distancia acumulada",
-                    valor = Unidad.KILOMETROS.formatea(kilometros),
-                    nota = "en ${ventana.etiqueta}",
-                    acento = colores.fisico,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        // Una tarjeta por cada unidad que se uso en la ventana, de dos en dos.
+        medidas.chunked(2).forEach { par ->
+            item(key = "medidas-${par.first().unidad.id}") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    par.forEach { medida ->
+                        TarjetaValor(
+                            etiqueta = medida.unidad.nombre,
+                            valor = medida.unidad.formatea(medida.total),
+                            nota = "en ${ventana.etiqueta}",
+                            acento = colores.fisico,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (par.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }

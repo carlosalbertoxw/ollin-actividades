@@ -16,11 +16,12 @@ import com.carlosalbertoxw.ollin.actividades.data.excel.HojaExportable
 import com.carlosalbertoxw.ollin.actividades.data.excel.ImportadorExcel
 import com.carlosalbertoxw.ollin.actividades.data.excel.OpcionesImportacion
 import com.carlosalbertoxw.ollin.actividades.data.excel.XlsxEscritor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.DiasSemana
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Frecuencia
+import com.carlosalbertoxw.ollin.actividades.domain.model.IconoAmbito
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,7 +58,12 @@ class ImportadorCatalogosTest {
             OllinDatabase::class.java
         ).allowMainThreadQueries().build()
         importador = ImportadorExcel(db)
+        // Como en el telefono: los ambitos de fabrica ya estan cuando se importa.
+        runBlocking { AmbitosDePrueba.siembraEn(db) }
     }
+
+    private suspend fun ambitoDe(categoria: Categoria) =
+        AmbitosDePrueba.nombreDelAmbito(db, categoria)
 
     @After
     fun cierra() = db.close()
@@ -69,7 +75,14 @@ class ImportadorCatalogosTest {
     ): ByteArray {
         val salida = ByteArrayOutputStream()
         ExportadorExcel(
-            DatosExportacion(categorias, habitos, actividades, hoy),
+            DatosExportacion(
+                categorias,
+                habitos,
+                actividades,
+                hoy,
+                ambitos = AmbitosDePrueba.TODOS,
+                unidades = AmbitosDePrueba.UNIDADES
+            ),
             EsquemaExportacion.EXTENDIDO,
             HojaExportable.PREDETERMINADAS
         ).escribeEn(salida)
@@ -95,7 +108,7 @@ class ImportadorCatalogosTest {
                     Categoria(
                         id = 1,
                         nombre = "Trabajo profundo",
-                        ambito = Ambito.TRABAJO,
+                        ambitoId = AmbitosDePrueba.TRABAJO.id,
                         colorHex = "#FF8844",
                         archivada = false,
                         orden = 3
@@ -103,7 +116,7 @@ class ImportadorCatalogosTest {
                     Categoria(
                         id = 2,
                         nombre = "Descanso",
-                        ambito = Ambito.PERSONAL,
+                        ambitoId = AmbitosDePrueba.PERSONAL.id,
                         archivada = true,
                         orden = 7
                     )
@@ -115,13 +128,13 @@ class ImportadorCatalogosTest {
 
         val guardadas = db.categoriaDao().todas().associateBy { it.nombre }
         val trabajo = guardadas.getValue("Trabajo profundo")
-        assertEquals(Ambito.TRABAJO, trabajo.ambito)
+        assertEquals("Trabajo", ambitoDe(trabajo))
         assertEquals("#FF8844", trabajo.colorHex)
         assertEquals(3, trabajo.orden)
         assertFalse(trabajo.archivada)
 
         val descanso = guardadas.getValue("Descanso")
-        assertEquals(Ambito.PERSONAL, descanso.ambito)
+        assertEquals("Personal", ambitoDe(descanso))
         assertEquals(7, descanso.orden)
         assertTrue(descanso.archivada)
         // La celda de color salio vacia y una celda vacia no dice "sin color",
@@ -132,7 +145,7 @@ class ImportadorCatalogosTest {
     @Test
     fun `una categoria que ya existe se actualiza y conserva su nombre`() = runTest {
         db.categoriaDao().inserta(
-            Categoria(nombre = "Reunión", ambito = Ambito.TRABAJO, orden = 0)
+            Categoria(nombre = "Reunión", ambitoId = AmbitosDePrueba.TRABAJO.id, orden = 0)
         )
 
         val resultado = importador.importa(
@@ -141,7 +154,7 @@ class ImportadorCatalogosTest {
                     Categoria(
                         id = 1,
                         nombre = "reunion",
-                        ambito = Ambito.PERSONAL,
+                        ambitoId = AmbitosDePrueba.PERSONAL.id,
                         colorHex = "#112233",
                         orden = 5
                     )
@@ -158,9 +171,71 @@ class ImportadorCatalogosTest {
         // El nombre es la llave con la que se emparejan las dos listas y lleva
         // indice unico: se respeta el que ya estaba.
         assertEquals("Reunión", categoria.nombre)
-        assertEquals(Ambito.PERSONAL, categoria.ambito)
+        assertEquals("Personal", ambitoDe(categoria))
         assertEquals("#112233", categoria.colorHex)
         assertEquals(5, categoria.orden)
+    }
+
+    // ------------------------------------------------- Ambitos y unidades
+
+    @Test
+    fun `las hojas de ambitos y unidades crean y actualizan con todo lo suyo`() = runTest {
+        val libro = libroCrudo(
+            Hoja(
+                nombre = "Ambitos",
+                filas = listOf(
+                    texto("Ambito", "Color", "Icono", "Meta (min)", "Orden"),
+                    listOf(
+                        Celda.Texto("Música"),
+                        Celda.Texto("#8E6FC9"),
+                        Celda.Texto("MUSICA"),
+                        Celda.Numero(45.0),
+                        Celda.Numero(5.0)
+                    ),
+                    // Por la etiqueta del icono, y con la meta en blanco: sin meta.
+                    listOf(
+                        Celda.Texto("trabajo"),
+                        Celda.Texto("#112233"),
+                        Celda.Texto("Código"),
+                        Celda.Vacia,
+                        Celda.Vacia
+                    )
+                )
+            ),
+            Hoja(
+                nombre = "Unidades",
+                filas = listOf(
+                    texto("Unidad", "Abreviatura", "Decimales"),
+                    listOf(Celda.Texto("Litros"), Celda.Texto("L"), Celda.Numero(1.0)),
+                    listOf(Celda.Texto("Kilómetros"), Celda.Texto("kms"), Celda.Vacia)
+                )
+            )
+        )
+
+        val resultado = importador.importa(libro.inputStream())
+
+        assertEquals(listOf("Ambitos", "Unidades"), resultado.hojasLeidas)
+        val ambitos = db.ambitoDao().todos().associateBy { it.nombre }
+        val musica = ambitos.getValue("Música")
+        assertEquals("#8E6FC9", musica.colorHex)
+        assertEquals(IconoAmbito.MUSICA, musica.icono)
+        assertEquals(45, musica.metaMinutos)
+        assertEquals(5, musica.orden)
+        // El nombre no se toca; lo demas si.
+        val trabajo = ambitos.getValue("Trabajo")
+        assertEquals("#112233", trabajo.colorHex)
+        assertEquals(IconoAmbito.CODIGO, trabajo.icono)
+        assertNull("La columna vino y la celda vacia quita la meta", trabajo.metaMinutos)
+
+        val unidades = db.unidadDao().todas().associateBy { it.nombre }
+        assertEquals("L", unidades.getValue("Litros").abreviatura)
+        assertEquals(1, unidades.getValue("Litros").decimales)
+        assertEquals("kms", unidades.getValue("Kilómetros").abreviatura)
+        assertEquals(
+            "Sin decimales en el libro se conservan",
+            2,
+            unidades.getValue("Kilómetros").decimales
+        )
     }
 
     // ------------------------------------------------------------- Habitos
@@ -169,7 +244,9 @@ class ImportadorCatalogosTest {
     fun `la hoja de habitos devuelve meta, minutos sugeridos, activo y notas`() = runTest {
         importador.importa(
             libroDe(
-                categorias = listOf(Categoria(id = 4, nombre = "Salud", ambito = Ambito.HABITO)),
+                categorias = listOf(
+                    Categoria(id = 4, nombre = "Salud", ambitoId = AmbitosDePrueba.HABITO.id)
+                ),
                 habitos = listOf(
                     Habito(
                         id = 1,
@@ -335,9 +412,12 @@ class ImportadorCatalogosTest {
 
         assertEquals(listOf("Lectura"), resultado.categoriasCreadas)
         assertEquals(listOf("Meditar"), resultado.habitosCreados)
-        // Sin ambito propio, una categoria salida de aqui cae en el cajon menos
-        // comprometido.
-        assertEquals(Ambito.PERSONAL, db.categoriaDao().todas().single().ambito)
+        // De aqui solo sale el nombre: la categoria se queda sin ambito en vez
+        // de caer en uno que no es suyo.
+        assertNull(db.categoriaDao().todas().single().ambitoId)
+        // "Personal" ya existia y "Sin medida" no es una unidad: nada nuevo.
+        assertEquals(AmbitosDePrueba.TODOS.size, db.ambitoDao().cuenta())
+        assertEquals(AmbitosDePrueba.UNIDADES.size, db.unidadDao().cuenta())
     }
 
     @Test
@@ -348,7 +428,7 @@ class ImportadorCatalogosTest {
                     Categoria(
                         id = 1,
                         nombre = "Salud",
-                        ambito = Ambito.FISICO,
+                        ambitoId = AmbitosDePrueba.FISICO.id,
                         colorHex = "#00AA55"
                     )
                 ),
@@ -360,7 +440,7 @@ class ImportadorCatalogosTest {
         assertEquals(1, db.categoriaDao().todas().size)
         assertEquals(1, db.habitoDao().todos().size)
         val salud = db.categoriaDao().todas().single()
-        assertEquals(Ambito.FISICO, salud.ambito)
+        assertEquals("Actividad física", ambitoDe(salud))
         assertEquals("#00AA55", salud.colorHex)
     }
 
@@ -408,7 +488,7 @@ class ImportadorCatalogosTest {
         val resultado = importador.importa(
             libroDe(
                 categorias = listOf(
-                    Categoria(id = 1, nombre = "Inventada", ambito = Ambito.TRABAJO)
+                    Categoria(id = 1, nombre = "Inventada", ambitoId = AmbitosDePrueba.TRABAJO.id)
                 ),
                 habitos = listOf(Habito(id = 1, nombre = "Inventado"))
             ).inputStream(),
@@ -426,7 +506,7 @@ class ImportadorCatalogosTest {
         val categoria = Categoria(
             id = 1,
             nombre = "Gimnasio",
-            ambito = Ambito.FISICO,
+            ambitoId = AmbitosDePrueba.FISICO.id,
             colorHex = "#334455",
             orden = 2
         )

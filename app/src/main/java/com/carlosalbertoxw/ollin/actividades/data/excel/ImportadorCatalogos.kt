@@ -4,9 +4,9 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.db.CategoriaDao
 import com.carlosalbertoxw.ollin.actividades.data.db.Habito
 import com.carlosalbertoxw.ollin.actividades.data.db.HabitoDao
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.DiasSemana
 import com.carlosalbertoxw.ollin.actividades.domain.model.Frecuencia
+import com.carlosalbertoxw.ollin.actividades.domain.model.IconoAmbito
 import com.carlosalbertoxw.ollin.actividades.domain.model.ModoCiclo
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.domain.model.normalizaClave
@@ -24,13 +24,13 @@ internal data class ResumenCatalogos(
 )
 
 /**
- * Lee las pestañas de catalogo de un libro —Categorias, Habitos y
- * Diccionarios— y las vuelca en la base antes de tocar los registros.
+ * Lee las pestañas de catalogo de un libro —Ambitos, Unidades, Categorias,
+ * Habitos y Diccionarios— y las vuelca en la base antes de tocar los registros.
  *
  * Por que antes: la hoja de Registros nombra sus categorias y habitos por
  * texto, y solo puede enlazarlos si ya existen. Importando primero los
  * catalogos, un registro cae en la categoria con su ambito y su color de
- * verdad, en vez de en una recien inventada como PERSONAL.
+ * verdad, en vez de en una recien inventada sin ambito.
  *
  * **El nombre no se toca nunca.** Es la llave con la que se emparejan el
  * archivo y la base, y ademas lleva indice unico: renombrar por la ortografia
@@ -41,10 +41,26 @@ internal data class ResumenCatalogos(
  */
 internal class ImportadorCatalogos(
     private val categoriaDao: CategoriaDao,
-    private val habitoDao: HabitoDao
+    private val habitoDao: HabitoDao,
+    private val medidas: AmbitosYUnidades
 ) {
 
     private companion object {
+        val COLUMNAS_AMBITO: Map<String, List<String>> = mapOf(
+            "nombre" to listOf("ambito", "ambitos", "nombre", "scope"),
+            "color" to listOf("color", "colorhex", "color hex", "hex"),
+            "icono" to listOf("icono", "icon"),
+            "meta" to listOf("meta (min)", "meta", "meta diaria", "meta del dia", "minutos"),
+            "orden" to listOf("orden", "posicion", "order")
+        )
+
+        val COLUMNAS_UNIDAD: Map<String, List<String>> = mapOf(
+            "nombre" to listOf("unidad", "unidades", "nombre", "unit"),
+            "abreviatura" to listOf("abreviatura", "simbolo", "abbr"),
+            "decimales" to listOf("decimales", "decimals"),
+            "orden" to listOf("orden", "posicion", "order")
+        )
+
         val COLUMNAS_CATEGORIA: Map<String, List<String>> = mapOf(
             "nombre" to
                 listOf("categoria", "categorias", "nombre", "nombre de la categoria", "category"),
@@ -84,14 +100,16 @@ internal class ImportadorCatalogos(
         )
 
         /**
-         * De Diccionarios solo se aprovechan las dos listas que el usuario
-         * escribe. Ambitos, estados y unidades son enumeraciones fijas de la
-         * app: leerlas de un archivo no agregaria nada y si permitiria
-         * inventarse valores que ninguna pantalla sabe enseñar.
+         * De Diccionarios se aprovechan las listas que escribe el usuario:
+         * categorias, habitos, ambitos y unidades. Los estados son una
+         * enumeracion fija de la app: leerlos de un archivo no agregaria nada y
+         * si permitiria inventarse valores que ninguna pantalla sabe enseñar.
          */
         val COLUMNAS_DICCIONARIO: Map<String, List<String>> = mapOf(
             "categorias" to listOf("categorias", "categoria"),
-            "habitos" to listOf("habitos", "habito")
+            "habitos" to listOf("habitos", "habito"),
+            "ambitos" to listOf("ambitos", "ambito"),
+            "unidades" to listOf("unidades", "unidad")
         )
 
         /** Cadencias con nombre propio que [Habito.cadencia] sabe escribir. */
@@ -143,8 +161,15 @@ internal class ImportadorCatalogos(
             categoriaDao.todas().associateByTo(mutableMapOf()) { it.nombre.normalizaClave() }
         habitos = habitoDao.todos().associateByTo(mutableMapOf()) { it.nombre.normalizaClave() }
 
-        // Categorias primero: un habito puede apuntar a una de ellas.
+        // Ambitos y unidades antes que nada: las categorias apuntan a los
+        // primeros y los registros a las dos. Luego categorias, porque un
+        // habito puede apuntar a una de ellas.
+        leeAmbitos(libro, opciones)
+        leeUnidades(libro, opciones)
         leeCategorias(libro, opciones)
+        // La configuracion no se aplica aqui —son preferencias, no base—, pero
+        // cuenta como hoja leida: un libro que solo la trae es legitimo.
+        if (leeConfiguracion(libro).isNotEmpty()) hojas += "Configuracion"
         leeHabitos(libro, opciones)
         // Diccionarios al final y solo para rellenar: sus columnas son nombres
         // sueltos, sin ambito ni cadencia, asi que cualquier otra hoja sabe mas.
@@ -158,6 +183,63 @@ internal class ImportadorCatalogos(
             hojas = hojas.toList(),
             diagnosticos = diagnosticos.toList()
         )
+    }
+
+    // ------------------------------------------------------------- Ambitos
+
+    private suspend fun leeAmbitos(libro: LibroLeido, opciones: OpcionesImportacion) {
+        val hoja = libro.hojaLlamada("Ambitos") ?: return
+        val mapa = hoja.reconoce(COLUMNAS_AMBITO, requeridas = listOf("nombre")) ?: return
+        hojas += hoja.nombre
+        val traeMeta = mapa.tiene("meta")
+
+        hoja.renglones(mapa).forEach { renglon ->
+            val nombre = renglon.texto("nombre") ?: return@forEach
+            val meta = renglon.entero("meta")?.takeIf { it > 0 }
+            val id = medidas.aplicaAmbito(
+                nombre = nombre,
+                colorHex = renglon.texto("color")?.takeIf { it.startsWith("#") },
+                icono = renglon.texto("icono")?.let(::leeIcono),
+                metaMinutos = meta,
+                orden = renglon.entero("orden"),
+                crear = opciones.creaFaltantes,
+                // Con la columna presente, una celda vacia dice "sin meta".
+                quitaMeta = traeMeta && meta == null
+            )
+            if (id == null) {
+                diagnosticos += Diagnostico(
+                    Severidad.AVISO,
+                    "El ámbito \"$nombre\" no existe en Ollin y no se creó.",
+                    renglon.numero
+                )
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Unidades
+
+    private suspend fun leeUnidades(libro: LibroLeido, opciones: OpcionesImportacion) {
+        val hoja = libro.hojaLlamada("Unidades") ?: return
+        val mapa = hoja.reconoce(COLUMNAS_UNIDAD, requeridas = listOf("nombre")) ?: return
+        hojas += hoja.nombre
+
+        hoja.renglones(mapa).forEach { renglon ->
+            val nombre = renglon.texto("nombre") ?: return@forEach
+            val id = medidas.aplicaUnidad(
+                nombre = nombre,
+                abreviatura = renglon.texto("abreviatura"),
+                decimales = renglon.entero("decimales"),
+                orden = renglon.entero("orden"),
+                crear = opciones.creaFaltantes
+            )
+            if (id == null) {
+                diagnosticos += Diagnostico(
+                    Severidad.AVISO,
+                    "La unidad \"$nombre\" no existe en Ollin y no se creó.",
+                    renglon.numero
+                )
+            }
+        }
     }
 
     // ---------------------------------------------------------- Categorias
@@ -175,7 +257,7 @@ internal class ImportadorCatalogos(
 
         hoja.renglones(mapa).forEach { renglon ->
             val nombre = renglon.texto("nombre") ?: return@forEach
-            val ambito = renglon.texto("ambito")?.let(::leeAmbito)
+            val ambitoId = medidas.ambitoPara(renglon.texto("ambito"), opciones.creaFaltantes)
             val color = renglon.texto("color")?.takeIf { it.startsWith("#") }
             val archivada = renglon.booleano("archivada")
             val orden = renglon.entero("orden")
@@ -183,7 +265,7 @@ internal class ImportadorCatalogos(
             val existente = categorias[nombre.normalizaClave()]
             if (existente != null) {
                 val actualizada = existente.copy(
-                    ambito = ambito ?: existente.ambito,
+                    ambitoId = ambitoId ?: existente.ambitoId,
                     colorHex = color ?: existente.colorHex,
                     archivada = archivada ?: existente.archivada,
                     orden = orden ?: existente.orden
@@ -204,20 +286,20 @@ internal class ImportadorCatalogos(
                 )
                 return@forEach
             }
-            crea(nombre, ambito ?: Ambito.PERSONAL, color, archivada ?: false, orden)
+            crea(nombre, ambitoId, color, archivada ?: false, orden)
         }
     }
 
     private suspend fun crea(
         nombre: String,
-        ambito: Ambito,
+        ambitoId: Long?,
         color: String?,
         archivada: Boolean,
         orden: Int?
     ) {
         val nueva = Categoria(
             nombre = nombre,
-            ambito = ambito,
+            ambitoId = ambitoId,
             colorHex = color,
             archivada = archivada,
             orden = orden ?: categorias.size
@@ -336,18 +418,23 @@ internal class ImportadorCatalogos(
     private suspend fun leeDiccionarios(libro: LibroLeido, opciones: OpcionesImportacion) {
         val hoja = libro.hojaLlamada("Diccionarios") ?: return
         val mapa = hoja.reconoce(COLUMNAS_DICCIONARIO) ?: return
-        if (!mapa.tiene("categorias") && !mapa.tiene("habitos")) return
+        if (listOf("categorias", "habitos", "ambitos", "unidades").none { mapa.tiene(it) }) return
         hojas += hoja.nombre
         if (!opciones.creaFaltantes) return
 
         val renglones = hoja.renglones(mapa)
+
+        renglones.forEach { renglon ->
+            medidas.ambitoPara(renglon.texto("ambitos"), crear = true)
+            medidas.unidadPara(renglon.texto("unidades"), crear = true)
+        }
 
         // Las categorias van completas antes que los habitos por la misma razon
         // que en el resto del importador: un habito puede colgar de una de ellas.
         renglones.forEach { renglon ->
             val nombre = renglon.texto("categorias") ?: return@forEach
             if (categorias.containsKey(nombre.normalizaClave())) return@forEach
-            crea(nombre, Ambito.PERSONAL, color = null, archivada = false, orden = null)
+            crea(nombre, ambitoId = null, color = null, archivada = false, orden = null)
         }
 
         renglones.forEach { renglon ->
@@ -425,10 +512,32 @@ internal class ImportadorCatalogos(
         }
     }
 
-    private fun leeAmbito(texto: String): Ambito? {
+    /** Por el nombre que se guarda o por la etiqueta que se ve. */
+    private fun leeIcono(texto: String): IconoAmbito? {
         val clave = texto.normalizaClave()
-        return Ambito.entries.firstOrNull {
+        return IconoAmbito.entries.firstOrNull {
             it.name.normalizaClave() == clave || it.etiqueta.normalizaClave() == clave
         }
     }
+}
+
+private val COLUMNAS_CONFIGURACION: Map<String, List<String>> = mapOf(
+    "ajuste" to listOf("ajuste", "preferencia", "nombre"),
+    "valor" to listOf("valor", "value")
+)
+
+/**
+ * Los renglones de la hoja Configuracion, tal como vienen. Los interpreta quien
+ * sabe de preferencias (`aplicaConfiguracion`), despues de que la base quedo
+ * bien. Vacio si el libro no la trae.
+ */
+internal fun leeConfiguracion(libro: LibroLeido): Map<String, String> {
+    val hoja = libro.hojaLlamada("Configuracion") ?: return emptyMap()
+    val mapa = hoja.reconoce(COLUMNAS_CONFIGURACION, requeridas = listOf("ajuste", "valor"))
+        ?: return emptyMap()
+    return hoja.renglones(mapa).mapNotNull { renglon ->
+        val ajuste = renglon.texto("ajuste") ?: return@mapNotNull null
+        val valor = renglon.texto("valor") ?: return@mapNotNull null
+        ajuste to valor
+    }.toMap()
 }

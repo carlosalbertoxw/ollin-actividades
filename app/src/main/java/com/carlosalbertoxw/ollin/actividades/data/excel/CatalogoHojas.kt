@@ -69,6 +69,25 @@ enum class HojaExportable(
         "Categorias",
         "El catálogo con su ámbito y su color. Sirve para reordenarlo fuera del teléfono."
     ),
+
+    // Ambitos, Unidades y Configuracion van siempre, como Registros: son
+    // pocas lineas, y un respaldo sin ellas devolveria la bitacora pero no la
+    // forma en que la tenias acomodada.
+    AMBITOS(
+        "Ambitos",
+        "Tus ámbitos con su color, su ícono y su meta del día.",
+        obligatoria = true
+    ),
+    UNIDADES(
+        "Unidades",
+        "Tus unidades de medida con su abreviatura y sus decimales.",
+        obligatoria = true
+    ),
+    CONFIGURACION(
+        "Configuracion",
+        "Tus ajustes: tema, recordatorios, respaldo y exportación. Nunca el candado ni el PIN.",
+        obligatoria = true
+    ),
     DICCIONARIOS(
         "Diccionarios",
         "Listas de categorías, ámbitos, estados, unidades y hábitos. Alimenta los desplegables de Registros."
@@ -79,7 +98,8 @@ enum class HojaExportable(
         val PREDETERMINADAS: Set<HojaExportable> = entries.toSet()
 
         /** Solo lo que se puede volver a importar, para quien quiere el respaldo. */
-        val MINIMA: Set<HojaExportable> = setOf(REGISTROS, CATEGORIAS, HABITOS, DICCIONARIOS)
+        val MINIMA: Set<HojaExportable> =
+            setOf(REGISTROS, CATEGORIAS, AMBITOS, UNIDADES, CONFIGURACION, HABITOS, DICCIONARIOS)
 
         fun normaliza(seleccion: Set<HojaExportable>): Set<HojaExportable> =
             seleccion + entries.filter { it.obligatoria }

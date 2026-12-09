@@ -82,17 +82,23 @@ class NavegacionTest {
         montaRaiz()
 
         compose.onNodeWithContentDescription("Ajustes").performClick()
-        compose.esperaTexto("Metas del día")
+        compose.esperaTexto("Registro rápido")
 
-        compose.onNodeWithText("Categorías").performScrollTo().performClick()
+        compose.onNodeWithText("Categorías y ámbitos").performScrollTo().performClick()
         compose.esperaDescripcion("Nueva categoría")
+        compose.esperaTexto("Nuevo ámbito")
         compose.onNodeWithContentDescription("Volver").performClick()
-        compose.esperaTexto("Metas del día")
+        compose.esperaTexto("Registro rápido")
+
+        compose.onNodeWithText("Unidades de medida").performScrollTo().performClick()
+        compose.esperaDescripcion("Nueva unidad")
+        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.esperaTexto("Registro rápido")
 
         compose.onNodeWithText("Archivo").performScrollTo().performClick()
         compose.esperaTexto("Importar")
         compose.onNodeWithContentDescription("Volver").performClick()
-        compose.esperaTexto("Metas del día")
+        compose.esperaTexto("Registro rápido")
 
         compose.onNodeWithText("Acerca de Ollin").performScrollTo().performClick()
         compose.esperaTexto("Qué quiere decir Ollin")

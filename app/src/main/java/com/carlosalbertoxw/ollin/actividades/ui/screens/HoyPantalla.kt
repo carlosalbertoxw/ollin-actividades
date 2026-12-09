@@ -40,15 +40,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.data.repo.HabitoConAvance
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
-import com.carlosalbertoxw.ollin.actividades.domain.model.Ambito
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
 import com.carlosalbertoxw.ollin.actividades.ui.components.AyudaDePantalla
 import com.carlosalbertoxw.ollin.actividades.ui.components.DialogoDeshacerHabito
+import com.carlosalbertoxw.ollin.actividades.ui.components.LocalAmbitos
 import com.carlosalbertoxw.ollin.actividades.ui.components.Punto
 import com.carlosalbertoxw.ollin.actividades.ui.components.RenglonActividad
 import com.carlosalbertoxw.ollin.actividades.ui.components.SeccionTitulo
 import com.carlosalbertoxw.ollin.actividades.ui.components.Tutorial
+import com.carlosalbertoxw.ollin.actividades.ui.components.ambitoDe
 import com.carlosalbertoxw.ollin.actividades.ui.recuerdaVm
 import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
 import com.carlosalbertoxw.ollin.actividades.ui.theme.colorDeCategoria
@@ -77,6 +78,7 @@ fun HoyPantalla(
     val indiceCategorias by vm.indiceCategorias.collectAsStateWithLifecycle()
     val categoriaRapida by vm.categoriaRapida.collectAsStateWithLifecycle()
     val minutos by vm.minutosPorAmbito.collectAsStateWithLifecycle()
+    val ambitos = LocalAmbitos.current
     val ajustes by vm.ajustes.collectAsStateWithLifecycle()
     val colores = LocalColoresOllin.current
 
@@ -164,27 +166,27 @@ fun HoyPantalla(
             )
         }
 
-        item(key = "metas") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MetaDelDia(
-                    etiqueta = "Trabajo",
-                    minutos = minutos[Ambito.TRABAJO] ?: 0,
-                    meta = ajustes.metaTrabajoMinutos,
-                    color = colores.trabajo,
-                    modifier = Modifier.weight(1f)
-                )
-                MetaDelDia(
-                    etiqueta = "Movimiento",
-                    minutos = minutos[Ambito.FISICO] ?: 0,
-                    meta = ajustes.metaFisicoMinutos,
-                    color = colores.fisico,
-                    modifier = Modifier.weight(1f)
-                )
+        // Una tarjeta por cada ambito con meta, de dos en dos. La meta se pone
+        // en Categorias, tocando el nombre del ambito; sin ninguna, no hay fila.
+        ambitos.filter { it.metaMinutos != null }.chunked(2).forEach { par ->
+            item(key = "metas-${par.first().id}") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    par.forEach { ambito ->
+                        MetaDelDia(
+                            etiqueta = ambito.nombre,
+                            minutos = minutos[ambito.id] ?: 0,
+                            meta = ambito.metaMinutos ?: 0,
+                            color = colores.de(ambito),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (par.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
 
@@ -320,7 +322,7 @@ private fun RenglonHabitoHoy(
     val cumplido = avance.cumplidoHoy
     val colorCategoria = colorDeCategoria(
         categoria?.colorHex,
-        colores.de(categoria?.ambito ?: Ambito.HABITO)
+        ambitoDe(categoria?.ambitoId)?.let(colores::de) ?: colores.habito
     )
 
     Row(

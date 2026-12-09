@@ -48,9 +48,9 @@ import com.carlosalbertoxw.ollin.actividades.data.db.Categoria
 import com.carlosalbertoxw.ollin.actividades.di.Contenedor
 import com.carlosalbertoxw.ollin.actividades.domain.model.EstadoActividad
 import com.carlosalbertoxw.ollin.actividades.domain.model.Tiempo
-import com.carlosalbertoxw.ollin.actividades.domain.model.Unidad
 import com.carlosalbertoxw.ollin.actividades.ui.components.DialogoFecha
 import com.carlosalbertoxw.ollin.actividades.ui.components.DialogoHora
+import com.carlosalbertoxw.ollin.actividades.ui.components.ambitoDe
 import com.carlosalbertoxw.ollin.actividades.ui.components.iconoDe
 import com.carlosalbertoxw.ollin.actividades.ui.recuerdaVm
 import com.carlosalbertoxw.ollin.actividades.ui.theme.LocalColoresOllin
@@ -73,6 +73,7 @@ fun CapturaPantalla(
     }
     val form by vm.form.collectAsStateWithLifecycle()
     val categorias by vm.categorias.collectAsStateWithLifecycle()
+    val unidades by vm.unidades.collectAsStateWithLifecycle()
     val colores = LocalColoresOllin.current
 
     var faltaTitulo by remember { mutableStateOf(false) }
@@ -167,7 +168,7 @@ fun CapturaPantalla(
                         label = { Text(categoria.nombre) },
                         leadingIcon = {
                             Icon(
-                                iconoDe(categoria.ambito),
+                                iconoDe(ambitoDe(categoria.ambitoId)),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -256,11 +257,19 @@ fun CapturaPantalla(
                 )
                 Spacer(Modifier.width(12.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(Unidad.entries.toList()) { unidad ->
+                    item(key = "sin-medida") {
                         FilterChip(
-                            selected = form.unidad == unidad,
-                            onClick = { vm.actualiza { it.copy(unidad = unidad) } },
-                            label = { Text(unidad.etiqueta) }
+                            selected = form.unidadId == null,
+                            onClick = { vm.actualiza { it.copy(unidadId = null) } },
+                            label = { Text("Sin medida") }
+                        )
+                    }
+                    // Las unidades se administran en Ajustes → Unidades de medida.
+                    items(unidades, key = { it.id }) { unidad ->
+                        FilterChip(
+                            selected = form.unidadId == unidad.id,
+                            onClick = { vm.actualiza { it.copy(unidadId = unidad.id) } },
+                            label = { Text(unidad.nombre) }
                         )
                     }
                 }
