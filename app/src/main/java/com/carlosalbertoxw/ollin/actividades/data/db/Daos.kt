@@ -430,19 +430,6 @@ interface ActividadDao {
     suspend fun ultimoCumplimiento(habitoId: Long, dia: LocalDate): Actividad?
 
     /**
-     * Cuantas veces se cumplio el habito ese dia. Hace falta el conteo y no un
-     * "hay alguno": un habito con meta diaria de tres sigue pendiente tras el
-     * primero, y el recordatorio tiene que saberlo.
-     */
-    @Query(
-        """
-        SELECT COUNT(*) FROM actividad
-        WHERE habitoId = :habitoId AND dia = :dia AND estado = 'COMPLETADO'
-        """
-    )
-    suspend fun cuentaCumplimientos(habitoId: Long, dia: LocalDate): Int
-
-    /**
      * Las tareas agendadas en una ventana de tiempo, para planificar avisos.
      * Solo pendientes: lo completado no tiene nada que recordar.
      */

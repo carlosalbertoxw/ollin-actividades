@@ -21,7 +21,7 @@ Lo que **no** hay es framework. Es una página de descarga: el DOM lo toca un ar
 
 ```
 web/
-├── index.html                La página entera, con el texto ya escrito
+├── index.html                La página entera, con el texto ya escrito y sus metadatos
 ├── src/
 │   ├── main.js               Rellena los huecos por id con la versión horneada
 │   ├── version.js            Generado. La versión, para la página
@@ -30,11 +30,15 @@ web/
 │   └── genera-version.mjs    Escribe los dos archivos de versión
 ├── public/
 │   ├── glifo.svg             El mismo glifo que el icono de la app
+│   ├── compartir.png         La imagen destacada de Google Play, para og:image
+│   ├── sitemap.xml           La URL de la página, para los buscadores
 │   └── version.json          Generado. La versión, para la app
 └── vite.config.js
 ```
 
 ### Los dos archivos de versión no se versionan
+
+Para buscadores y para compartir, `index.html` declara su URL canónica, Open Graph, la tarjeta de X y un bloque JSON-LD de tipo `SoftwareApplication`. `public/compartir.png` es una copia de `fastlane/metadata/android/es-419/images/featureGraphic.png`: si cambia la imagen destacada de la ficha, se copia también aquí. La página publica su propio `public/sitemap.xml`, y el `robots.txt` del dominio lo anuncia: los buscadores solo leen el de la raíz, que genera el repositorio [`carlosalbertoxw.github.io`](https://github.com/carlosalbertoxw/carlosalbertoxw.github.io) en `src/app/robots.ts`.
 
 `public/version.json` y `src/version.js` los escribe [`genera-version.mjs`](../web/scripts/genera-version.mjs) en cada compilación, y están en el `.gitignore`. Tenerlos en git sería tener la versión en dos lugares y uno de ellos siempre atrasado, y ese desajuste es justo el que rompe el aviso de la app.
 
@@ -122,17 +126,19 @@ GitHub Pages no deja poner cabeceras propias, así que el build agrega un `<meta
 
 Solo va en el build. `npm run dev` inyecta estilos y abre un websocket para recargar, y la política rompería el servidor local. `frame-ancestors` no se puede declarar en un `<meta>`; eso solo lo admite la cabecera.
 
-### Lo que queda fuera, a sabiendas
+### Las cabeceras las pone Cloudflare
 
-Sin cabeceras propias faltan dos cosas, y se aceptan:
+Dos de las que importan aquí no funcionan desde una `<meta>`: `frame-ancestors`, que impide que otra página enmarque esta, y `Strict-Transport-Security`. Por eso el dominio `carlosalbertoxw.com` pasa por el proxy de Cloudflare, que agrega a cada respuesta HSTS con `preload`, una CSP con `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy`, y redirige `http` → `https` con un 301. Esa configuración es de todo el dominio y no vive en este repositorio: está documentada en el del dominio, [`carlosalbertoxw.github.io`](https://github.com/carlosalbertoxw/carlosalbertoxw.github.io/blob/main/docs/cloudflare.md).
 
-- **`frame-ancestors` / `X-Frame-Options`.** Otra página podría enmarcar esta. El clickjacking necesita algo que valga la pena hacer clic a ciegas, y aquí no hay sesión, formularios ni acciones: el único botón descarga un APK que se verifica por su firma, no por la página que lo enlaza.
-- **HSTS propio.** Con el dominio personalizado, GitHub Pages redirige `http` → `https` si está marcado *Enforce HTTPS* en *Settings → Pages*, pero no manda `Strict-Transport-Security`. La primera visita escrita a mano con `http://` podría interceptarse antes de la redirección. La app no pasa por ahí —pide `https` directamente y no sigue saltos a `http`—, y el README y las releases enlazan siempre con `https`.
+La CSP de Cloudflare es más amplia que la de la página: permite scripts en línea y la analítica de Cloudflare porque el resto del dominio los usa. Aquí no importa: con dos políticas, el navegador exige las dos, así que en esta página manda la `<meta>`, que es la más estricta.
 
-*Enforce HTTPS* tiene que estar marcado. Si algún día se quieren las dos cabeceras, la salida es un CDN delante de Pages (por ejemplo, Cloudflare con reglas de transformación de cabeceras); hoy no compensa otro servicio en medio de la descarga.
+Aun sin ellas, el riesgo sería bajo:
+
+- **Enmarcar la página.** El clickjacking necesita algo que valga la pena hacer clic a ciegas, y aquí no hay sesión, formularios ni acciones: el único botón descarga un APK que se verifica por su firma, no por la página que lo enlaza.
+- **Una primera visita por `http`.** Sin HSTS, la primera visita escrita a mano con `http://` podría interceptarse antes de la redirección. La app no pasa por ahí —pide `https` directamente y no sigue saltos a `http`—, y el README y las releases enlazan siempre con `https`.
 
 ## Privacidad del sitio
 
 Sin analítica, sin cookies, sin rastreadores, sin fuentes remotas —la tipografía es la del sistema— y sin peticiones más allá de sus propios assets: la versión viene horneada en el build.
 
-Lo sirve GitHub Pages, que como cualquier servidor ve la dirección IP de quien pide una página. Está dicho en la propia página, en la sección de privacidad: sería incoherente prometer que la bitácora no sale del teléfono y callar lo que sí se puede saber por visitar el sitio.
+Lo sirve GitHub Pages detrás del proxy de Cloudflare, y los dos, como cualquier servidor, ven la dirección IP de quien pide una página. Cloudflare además cuenta las peticiones en las estadísticas del dominio; su analítica web, la que corre en el navegador, aquí no: la política de contenido de la página bloquea su script. Está dicho en la propia página, en la sección de privacidad: sería incoherente prometer que la bitácora no sale del teléfono y callar lo que sí se puede saber por visitar el sitio.

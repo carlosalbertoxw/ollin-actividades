@@ -4,12 +4,12 @@
 
 | Pieza | Versión |
 |---|---|
-| Gradle wrapper | 9.8.0 |
-| Android Gradle Plugin | 9.4.1 (con Kotlin integrado) |
+| Gradle wrapper | 9.8.2 |
+| Android Gradle Plugin | 9.5.3 (con Kotlin integrado) |
 | Kotlin / KSP | 2.4.21 / 2.3.15 |
 | Compose BOM | 2026.12.00 |
 | Room | 2.8.5 |
-| SQLCipher | 4.19.1 |
+| SQLCipher | 4.21.0 |
 | JDK del proyecto | 17 (`sourceCompatibility`, `jvmTarget`) |
 | JDK para correr Gradle | 17 o superior (probado con 21 y 26) |
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 26 |
@@ -76,7 +76,7 @@ sdk.dir=C\:\\Users\\<usuario>\\AppData\\Local\\Android\\Sdk
 - **La versión sale de `CHANGELOG.md`** — `app/build.gradle.kts` lee el primer encabezado `## [x.y.z]` y de ahí saca el `versionName`; el `versionCode` se deriva con tres huecos de dos cifras (`1.2.3` → `10203`). No hay ningún número de versión escrito a mano. Ver [publicación](publicacion.md#el-changelog-manda).
 - **`buildConfig = true`** — la pantalla de Acerca de enseña `BuildConfig.VERSION_NAME`, y de `BuildConfig.URL_ACTUALIZACIONES` sale la dirección que se consulta para saber si hay una versión más nueva. Se puede apuntar a otro sitio con `-Pollin.urlActualizaciones=…`.
 - **`room.schemaLocation`** — KSP escribe los esquemas en `app/schemas/`, que sí se versionan: son la referencia contra la que se prueban las migraciones. Los mismos archivos se montan como assets de la suite instrumentada (`sourceSets.getByName("androidTest").assets.srcDir(...)`), que es de donde los lee `MigrationTestHelper`.
-- **`androidx.fragment` fijado a mano** — `biometric` 1.1.0 arrastra `fragment` 1.2.5, anterior a la API de `ActivityResult`: su `FragmentActivity` rechaza los request codes de más de 16 bits que genera `activity` 1.10.1 y cualquier launcher revienta al abrirse.
+- **`androidx.fragment` fijado a mano** — `biometric` 1.1.0 arrastraba `fragment` 1.2.5, anterior a la API de `ActivityResult`: su `FragmentActivity` rechazaba los request codes de más de 16 bits que genera `activity`, y cualquier launcher reventaba al abrirse. `biometric` 1.4.0 ya pide la 1.6.2, que no tiene ese problema, pero sin la línea de `libs.versions.toml` `fragment` bajaría a esa desde la 1.9.1 con la que se prueba la app.
 - **`release`** con `isMinifyEnabled` e `isShrinkResources`, y firmado con las credenciales de [`keystore.properties`](publicacion.md). Sin ese archivo el APK sale sin firmar en vez de fallar la compilación.
 
 ## Pruebas
@@ -100,8 +100,10 @@ Sin emulador. Robolectric para lo que necesita `Context`.
 | [`MigracionDeAmbitosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/MigracionDeAmbitosTest.kt) | La migración de la versión 3 a la 4 sobre una bitácora real, en la JVM: ámbitos y unidades traducidos y ninguna referencia perdida |
 | [`ClavePinTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ClavePinTest.kt) | Derivación del PIN: sal, determinismo y comparación |
 | [`BloqueoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/BloqueoTest.kt) | Preferencias del candado y la gracia de `ControlBloqueo`: solo para el viaje al selector, y se gasta al usarla |
+| [`ControlBloqueoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ControlBloqueoTest.kt) | El candado sin base ni Robolectric: arranca cerrado, la gracia del selector de archivos y el freno a la fuerza bruta |
 | [`AjustesRepositorioTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/AjustesRepositorioTest.kt) | Valores de fábrica, acotado de la duración rápida y selección de hojas |
 | [`ExcelRoundTripTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ExcelRoundTripTest.kt) | Escritor y lector de `.xlsx` |
+| [`ConfiguracionEnExcelTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ConfiguracionEnExcelTest.kt) | Los ajustes, los ámbitos y las unidades van y vuelven en el `.xlsx`; el candado nunca |
 | [`ImportadorTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ImportadorTest.kt) | La hoja de Registros: exportar e importar deja los datos iguales |
 | [`ImportadorCatalogosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ImportadorCatalogosTest.kt) | Las pestañas de Ambitos, Unidades, Categorias, Habitos y Diccionarios, y la cadencia de ida y vuelta |
 | [`XlsxLectorSeguridadTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/XlsxLectorSeguridadTest.kt) | Lo que un `.xlsx` preparado no puede conseguir: DOCTYPE, zip bomb, miles de partes, filas y columnas fuera de Excel, el tope total de casillas —que cobra también las filas vacías de relleno— y hojas que apuntan a la misma parte |
@@ -109,9 +111,11 @@ Sin emulador. Robolectric para lo que necesita `Context`.
 | [`RecordatoriosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RecordatoriosTest.kt) | Qué avisa el planificador y qué no: hora, cadencia, meta diaria, hábito cumplido o pausado, tareas pendientes |
 | [`ReceptorRecordatoriosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ReceptorRecordatoriosTest.kt) | Que lo que despierta el receptor no cierre la app si falla —tampoco con un `Error`— y que el `goAsync()` se libere siempre |
 | [`ActualizacionesTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/ActualizacionesTest.kt) | Orden de las versiones, lectura del `version.json`, que solo se acepte una descarga de las releases y solo se salte al propio sitio, la ventana de un día y el reloj movido hacia atrás |
+| [`RegistroDeFallosTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RegistroDeFallosTest.kt) | Que el informe de un fallo salga completo a la primera, con la traza recortada |
 | [`EsquemaTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/EsquemaTest.kt) | Que la versión de la base, sus esquemas exportados y sus migraciones cuadren; que la versión nunca retroceda y que una ya publicada no cambie de forma |
 | [`CalendarioHabitoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/CalendarioHabitoTest.kt) | Los dos modos de ciclo de un hábito periódico, lo vencido, cuándo vuelve a tocar y cuándo se rompe la racha |
 | [`RespaldoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/RespaldoTest.kt) | Cuándo toca el recordatorio de respaldo y qué dice, y que una versión solo se anuncie una vez |
+| [`AvisoDeRespaldoTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/AvisoDeRespaldoTest.kt) | El aviso de Hoy: cuándo sale, cuándo se va y cuánto dura quitarlo, con el reloj inyectado |
 | [`PreferenciasHeredadasTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/PreferenciasHeredadasTest.kt) | Que lo que dejó escrito una versión anterior se siga leyendo, que una clave con el tipo equivocado se trate como ausente en vez de cerrar la app, y que un modo de bloqueo ilegible —también tras reemplazar un archivo dañado— falle hacia el lado cerrado |
 | [`OrdenDeListasTest`](../app/src/test/java/com/carlosalbertoxw/ollin/actividades/OrdenDeListasTest.kt) | El orden de Hoy y de la lista de hábitos: lo vencido primero, lo que lleva más esperando arriba, y que empatados en fecha no se muevan |
 
@@ -148,6 +152,7 @@ Viven en `app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/ui/`, *
 | [`HabitosPantallaTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/ui/HabitosPantallaTest.kt) | Alta con cadencia, pausa y reanudación, borrado |
 | [`AjustesYArchivoTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/ui/AjustesYArchivoTest.kt) | Que lo que se toca en Ajustes y Archivo quede escrito en preferencias |
 | [`CandadoPinTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/ui/CandadoPinTest.kt) | El candado por PIN en pantalla con el Keystore de verdad: el PIN correcto abre, el incorrecto avisa y cuenta, con fallos guardados hay que esperar aunque el PIN sea el bueno, y el diálogo de *Ajustes* respeta el mismo freno. Cada prueba arma su propio `ControlBloqueo` con un reloj que no avanza solo |
+| [`AvisoDeRespaldoEnHoyTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/ui/AvisoDeRespaldoEnHoyTest.kt) | El aviso de respaldo en Hoy: aparece, lleva a Archivo, se quita con la cruz y se va solo al exportar |
 | [`MigracionesTest`](../app/src/androidTest/java/com/carlosalbertoxw/ollin/actividades/db/MigracionesTest.kt) | Que el SQL de cada migración deje la base como Room la espera |
 
 `MigracionesTest` no es de interfaz y no vive en `ui/`: necesita un emulador por otra razón —la validación usa el SQLite del sistema—. Es la única de esta carpeta que **bloquea una publicación**; ver [modelo de datos](modelo-de-datos.md#versiones-y-migraciones).
@@ -166,7 +171,8 @@ Siete flujos, en [`.github/workflows/`](../.github/workflows/):
 | [`pruebas.yml`](../.github/workflows/pruebas.yml) | Push y PR a `main` | Estilo, licencias, pruebas unitarias con su cobertura, Lint, compila la suite instrumentada sin ejecutarla, `assembleRelease` y el sitio |
 | [`publicacion.yml`](../.github/workflows/publicacion.yml) | Tag `v*` | Valida la etiqueta contra el `CHANGELOG`, invoca `pruebas.yml`, corre `MigracionesTest`, firma, atesta el APK y su SBOM, publica la release y despliega el sitio |
 | [`sitio.yml`](../.github/workflows/sitio.yml) | Cambios en `web/`, a mano, y al publicar | Compila el sitio, comprueba que la app aceptaría su `version.json` y lo despliega en GitHub Pages |
-| [`pruebas-instrumentadas.yml`](../.github/workflows/pruebas-instrumentadas.yml) | Lunes y a mano | La suite de interfaz completa, en emuladores API 26 y 34 |
+| [`pruebas-instrumentadas.yml`](../.github/workflows/pruebas-instrumentadas.yml) | PR que tocan la app, lunes y a mano | La suite de interfaz completa, en emuladores API 26 y 34; no bloquea la fusión |
+| [`dependabot.yml`](../.github/workflows/dependabot.yml) | Cada PR de Dependabot | Activa el auto-merge en los parches y las menores |
 | [`actualizacion.yml`](../.github/workflows/actualizacion.yml) | Al etiquetar, lunes y a mano | Instala el APK de release nuevo sobre el de la versión anterior y comprueba que abre |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | Push a `main`, cada PR y los lunes | Análisis estático de seguridad de Kotlin, del sitio y de los propios flujos |
 | [`dependencias.yml`](../.github/workflows/dependencias.yml) | Push a `main` que toque Gradle, y a mano | Envía a GitHub el grafo real de dependencias de Gradle, para que lleguen sus alertas |
@@ -181,7 +187,7 @@ Tres decisiones que explican el reparto:
 
 - **`assembleRelease` corre en cada push.** R8 y el shrink de recursos rompen cosas que la compilación de depuración no enseña, y descubrirlo al etiquetar es descubrirlo tarde.
 - **`publicacion.yml` invoca `pruebas.yml`, no lo copia.** Una etiqueta no puede pasar por una comprobación más floja que un pull request cualquiera, y dos copias de los mismos pasos divergen.
-- **Las pruebas de interfaz no bloquean nada.** Dependen de animaciones, diálogos y relojes; su intermitencia acabaría enseñando a ignorar el aspa roja, que es peor que no tenerlas. Van una vez por semana. Las de migración sí bloquean, por la razón contraria: un fallo ahí no se puede arreglar desde fuera.
+- **Las pruebas de interfaz no bloquean nada.** Dependen de animaciones, diálogos y relojes; su intermitencia acabaría enseñando a ignorar el aspa roja, que es peor que no tenerlas. Corren en cada PR que toca la app para avisar, sin ser un check obligatorio, y una vez por semana. Las de migración sí bloquean, por la razón contraria: un fallo ahí no se puede arreglar desde fuera.
 
 Los secretos de firma y el proceso completo, en [publicación](publicacion.md).
 
@@ -193,16 +199,18 @@ El precio es que **cada cambio de dependencias tiene que traer su metadata**. Lo
 
 ```bash
 gh pr checkout <número>
-./gradlew --write-verification-metadata sha256 --refresh-dependencies --no-configuration-cache \
-  spotlessCheck licenseeAndroidRelease testDebugUnitTest koverHtmlReportDebug koverXmlReportDebug lintDebug assembleDebug \
-  assembleDebugAndroidTest assembleRelease bundleRelease :app:cyclonedxDirectBom :app:dependencies
+bash scripts/actualiza-huellas.sh
 git diff gradle/verification-metadata.xml   # solo deben aparecer las versiones del PR
 git commit -am "Verifica las dependencias de <lo que suba el PR>" && git push
 ```
 
+[`scripts/actualiza-huellas.sh`](../scripts/actualiza-huellas.sh) corre las tareas de todos los flujos con `--write-verification-metadata sha256 --refresh-dependencies` y agrega el `aapt2` de Linux (ver abajo). No hace commit: el diff es la revisión.
+
+**Los parches y las menores se fusionan solos.** [`dependabot.yml`](../.github/workflows/dependabot.yml) activa el auto-merge en esos PR de Dependabot, y GitHub los fusiona cuando pasan los checks que el ruleset exige en `main`: compilar debug y release con las pruebas, el sitio y los tres análisis de CodeQL. Los de Gradle esperan a que se empujen sus huellas; los de las acciones y del sitio entran sin tocarlos. Las versiones mayores se revisan y se fusionan a mano.
+
 Las tareas son las que corren los flujos: si falta una, el flujo que la usa resolverá algo que no está en la lista y fallará. **`--refresh-dependencies` no es opcional.** Sin él, Gradle sirve de la caché local los POM padre y los BOM (`guava-parent`, `jackson-bom`, `junit-bom`…) sin volver a pedirlos, no los apunta, y el runner, que empieza con la caché vacía, falla con *Dependency verification failed*.
 
-**`aapt2` va aparte.** Es un JAR distinto por sistema operativo (`aapt2-<versión>-windows.jar`, `-linux.jar`…) y Gradle solo apunta el de la máquina que genera la lista, pero los runners son Linux. Cada vez que suba el Android Gradle Plugin, hay que agregar a mano el de Linux dentro del `<component name="aapt2">`, comprobando antes que el SHA-1 coincida con el publicado:
+**`aapt2` va aparte.** Es un JAR distinto por sistema operativo (`aapt2-<versión>-windows.jar`, `-linux.jar`…) y Gradle solo apunta el de la máquina que genera la lista, pero los runners son Linux. Cada vez que suba el Android Gradle Plugin hay que agregar el de Linux dentro del `<component name="aapt2">`, comprobando antes que el SHA-1 coincida con el publicado. El script lo hace solo; a mano sería así:
 
 ```bash
 V=<versión de aapt2 que aparece en la lista>

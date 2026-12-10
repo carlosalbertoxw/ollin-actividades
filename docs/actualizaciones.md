@@ -17,7 +17,7 @@ Una petición `GET` a un archivo estático. Nada más.
 - **No lleva nada de la bitácora**, evidentemente.
 - **No lleva el modelo del teléfono.** Sin un `User-Agent` propio, Android manda el suyo —`Dalvik/2.1.0 (Linux; U; Android 14; <modelo> Build/<id>)`—, que dice el modelo exacto, la versión de Android y la compilación. La petición manda `OllinActividades` y nada más ([`AGENTE`](../app/src/main/java/com/carlosalbertoxw/ollin/actividades/data/actualizaciones/ComprobadorActualizaciones.kt)), y una prueba lo exige.
 
-Lo único que el otro extremo puede deducir es que alguien, desde una dirección IP, pidió ese archivo con Ollin Actividades: lo mismo que si se abriera la dirección en el navegador, con menos detalle. Ver [seguridad](seguridad.md#la-comprobación-de-actualizaciones).
+Del otro lado están Cloudflare, que está delante del dominio propio, y GitHub Pages, que sirve el sitio. Lo único que pueden deducir es que alguien, desde una dirección IP, pidió ese archivo con Ollin Actividades: lo mismo que si se abriera la dirección en el navegador, con menos detalle. Ver [seguridad](seguridad.md#la-comprobación-de-actualizaciones).
 
 ## Qué no hace
 
