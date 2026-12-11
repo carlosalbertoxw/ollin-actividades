@@ -16,6 +16,10 @@ Los enlaces van con dirección completa: el mismo texto se lee en GitHub, en el 
 
 ## [Sin publicar]
 
+## [1.4.0] - 2026-12-10
+
+Tus propios ámbitos, cada uno con su meta del día, unidades de medida editables, un respaldo que lleva toda tu configuración y cifras que ya no se cortan en las tarjetas.
+
 ### Añadido
 
 - **Ollin Actividades se puede compilar para Google Play.** La copia de Play no busca versiones nuevas —ahí avisa y actualiza la tienda— y ni siquiera tiene permiso de internet. La del sitio no cambia. Ver [Google Play](https://github.com/carlosalbertoxw/ollin-actividades/blob/main/docs/publicacion.md#google-play).
@@ -149,7 +153,8 @@ Primera versión pública.
 - **Aviso de actualizaciones.** Ollin consulta una vez al día si hay una versión más nueva publicada y lo enseña en *Acerca de*. Se apaga en Ajustes. Ver [seguridad y privacidad](https://github.com/carlosalbertoxw/ollin-actividades/blob/main/docs/seguridad.md).
 - **Sitio de descarga** en GitHub Pages, con el APK firmado, su huella y las instrucciones de instalación fuera de la tienda.
 
-[Sin publicar]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.3.0...HEAD
+[Sin publicar]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/carlosalbertoxw/ollin-actividades/compare/v1.1.0...v1.2.0
