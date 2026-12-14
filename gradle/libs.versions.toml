@@ -39,7 +39,7 @@ ktlint = "1.8.0"
 licensee = "1.14.1"
 # El SBOM que acompana cada release. Desde la 3.5 trae un jackson sin las
 # vulnerabilidades de la 2.22.1.
-cyclonedx = "3.5.1"
+cyclonedx = "3.6.1"
 # Cobertura de las pruebas unitarias (ver app/build.gradle.kts, bloque kover).
 # Desde la 0.9.5 entiende las variantes de AGP 9.
 kover = "0.9.11"
