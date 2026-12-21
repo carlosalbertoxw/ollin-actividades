@@ -4,12 +4,12 @@
 
 | Pieza | Versión |
 |---|---|
-| Gradle wrapper | 9.8.2 |
+| Gradle wrapper | 9.9.4 |
 | Android Gradle Plugin | 9.5.3 (con Kotlin integrado) |
-| Kotlin / KSP | 2.4.21 / 2.3.15 |
+| Kotlin / KSP | 2.4.21 / 2.3.16 |
 | Compose BOM | 2026.12.00 |
 | Room | 2.8.5 |
-| SQLCipher | 4.21.0 |
+| SQLCipher | 4.22.0 |
 | JDK del proyecto | 17 (`sourceCompatibility`, `jvmTarget`) |
 | JDK para correr Gradle | 17 o superior (probado con 21 y 26) |
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 26 |
@@ -76,7 +76,7 @@ sdk.dir=C\:\\Users\\<usuario>\\AppData\\Local\\Android\\Sdk
 - **La versión sale de `CHANGELOG.md`** — `app/build.gradle.kts` lee el primer encabezado `## [x.y.z]` y de ahí saca el `versionName`; el `versionCode` se deriva con tres huecos de dos cifras (`1.2.3` → `10203`). No hay ningún número de versión escrito a mano. Ver [publicación](publicacion.md#el-changelog-manda).
 - **`buildConfig = true`** — la pantalla de Acerca de enseña `BuildConfig.VERSION_NAME`, y de `BuildConfig.URL_ACTUALIZACIONES` sale la dirección que se consulta para saber si hay una versión más nueva. Se puede apuntar a otro sitio con `-Pollin.urlActualizaciones=…`.
 - **`room.schemaLocation`** — KSP escribe los esquemas en `app/schemas/`, que sí se versionan: son la referencia contra la que se prueban las migraciones. Los mismos archivos se montan como assets de la suite instrumentada (`sourceSets.getByName("androidTest").assets.srcDir(...)`), que es de donde los lee `MigrationTestHelper`.
-- **`androidx.fragment` fijado a mano** — `biometric` 1.1.0 arrastraba `fragment` 1.2.5, anterior a la API de `ActivityResult`: su `FragmentActivity` rechazaba los request codes de más de 16 bits que genera `activity`, y cualquier launcher reventaba al abrirse. `biometric` 1.4.0 ya pide la 1.6.2, que no tiene ese problema, pero sin la línea de `libs.versions.toml` `fragment` bajaría a esa desde la 1.9.1 con la que se prueba la app.
+- **`androidx.fragment` fijado a mano** — `biometric` 1.1.0 arrastraba `fragment` 1.2.5, anterior a la API de `ActivityResult`: su `FragmentActivity` rechazaba los request codes de más de 16 bits que genera `activity`, y cualquier launcher reventaba al abrirse. `biometric` 1.4.0 ya pide la 1.6.2, que no tiene ese problema, pero sin la línea de `libs.versions.toml` `fragment` bajaría a esa desde la 1.9.2 con la que se prueba la app.
 - **`release`** con `isMinifyEnabled` e `isShrinkResources`, y firmado con las credenciales de [`keystore.properties`](publicacion.md). Sin ese archivo el APK sale sin firmar en vez de fallar la compilación.
 
 ## Pruebas
